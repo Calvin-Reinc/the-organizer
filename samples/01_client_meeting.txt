@@ -1,0 +1,9 @@
+Fictional client meeting notes
+Note date: 2026-03-02
+Project: Spring launch refresh
+
+- Ari will send the client the revised landing-page copy by 2026-03-05.
+- Bea owns the new pricing-page mockup and will share it by 2026-03-09.
+- I'll check the mobile layout after Bea shares the mockup, by 2026-03-11.
+- The client will choose between the two headline options by 2026-03-06.
+- Maybe we should also rethink the newsletter signup flow; nobody volunteered to own it and we didn't set a date.
