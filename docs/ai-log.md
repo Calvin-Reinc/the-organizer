@@ -1,7 +1,28 @@
 # AI build and failure log
 
-## Sample notes (US-02)
+- **Tool(s) I use:** Claude / Gemini / Copilot 
 
-- A coding assistant was used to draft the three fictional notes and their expected-extraction key.
+## US-02 · Sample notes 
+
+- Used a coding assistant to draft the three fictional notes and their expected-extraction key.
 - The text and expected dates/owners were manually reviewed against the note contents and the stated note dates.
 - No extraction model was run for this story, so there are no model outputs or AI mistakes to report yet. The fixtures still need to be checked against the extraction endpoint when it is implemented.
+
+
+## US-03 · Pydantic Input & Output Schemas (2026-12-22)
+
+- **What I used AI for:**  Drafting the Pydantic v2 models from US-03 acceptance criteria / checking Literal vs Enum / writing quick validation snippets
+
+- **Changed / rejected:** removed overly strict date parsing that would crash on LLM edge cases before US-12 can convert bad dates to `null` 
+- **How I verified it:** Ran a quick Python script testing default values, missing optional fields, invalid `priority` / `note_type` values, and blank/null `owner` & `due_date`
+
+
+## US-04 · AI Extraction Service & Endpoint (2026-12-22)
+
+- **Provider choice:** Gemini was kept as the default because it has a free-tier API and supports JSON MIME mode; Groq is the supported fallback through an OpenAI-compatible chat endpoint. Provider, model and key remain environment-configured.
+
+- **What I used AI for:** Drafting the provider adapter, JSON prompt, retry behavior and endpoint error mapping.
+
+- **How I test the endpoint:**
+![imageOne](image.png) 
+![imageTwo](<Screenshot From 2026-12-22 18-09-11.png>)

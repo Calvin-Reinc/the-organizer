@@ -8,8 +8,8 @@ load_dotenv()
 @dataclass(frozen=True)
 class Settings:
     llm_provider: str = os.getenv("LLM_PROVIDER", "gemini")
-    llm_model: str = os.getenv("LLM_MODEL", "gemini-4-hydrogen")
-    llm_api_key: str = os.getenv("LLM_API_KEY")
+    llm_model: str = os.getenv("LLM_MODEL", "gemini-2.5-flash")
+    llm_api_key: str | None = os.getenv("LLM_API_KEY")
 
 
 settings = Settings()
