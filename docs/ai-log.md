@@ -35,3 +35,10 @@
 - the model returned a timeout error first for ambigious texts and returned a json output and 200 ok after running the very same request again
 
 - I manually verified all ai generated samples/code and tests to ensure they meet the current coding standard and if it just makes sense.
+
+
+## US-07 · Save Reviewed Note & Tasks (2026-12-22)
+
+- **What I used AI for:** Implementing the request/response schemas, transactional SQLite persistence, and API tests from the US-07 acceptance criteria.
+- **Verification:** Tested new/default and existing case-insensitive project handling, persisted note/task fields and IDs, invalid requests, and rollback when task insertion fails.
+- **Review:** Checked the implementation against `docs/backlog.md` and manually reviewed the request/response contract and stored fields.
