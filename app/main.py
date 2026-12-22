@@ -1,5 +1,7 @@
 from fastapi import FastAPI, HTTPException
+from contextlib import asynccontextmanager
 from app.config import settings  # noqa: F401 - ensures env vars load on startup
+from app.database import init_db
 from app.llm_client import (
     LLMResponseError,
     LLMUnavailableError,
@@ -7,9 +9,17 @@ from app.llm_client import (
 )
 from app.schemas import ExtractionResult, NoteExtractRequest
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    yield
+
+
 app = FastAPI(
     title="Freelance & Project AI Organiser",
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 
