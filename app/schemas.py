@@ -46,3 +46,25 @@ class ExtractionResult(StrictSchema):
     detected_note_type: NoteType
     summary: str
     action_items: list[ExtractedActionItem]
+
+
+class SaveNoteRequest(StrictSchema):
+    raw_text: str = Field(min_length=1)
+    title: str
+    project_name: str | None = None
+    note_date: date = Field(default_factory=date.today)
+    note_type: NoteType = "auto"
+    summary: str
+    action_items: list[ExtractedActionItem] = Field(default_factory=list)
+
+    @field_validator("raw_text")
+    @classmethod
+    def raw_text_must_not_be_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("raw_text must not be empty or whitespace")
+        return value
+
+
+class SaveNoteResponse(StrictSchema):
+    note_id: int
+    task_ids: list[int]

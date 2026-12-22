@@ -4,7 +4,13 @@ from pathlib import Path
 from typing import Generator, Iterator, get_args
 
 from app.config import settings
-from app.schemas import NoteType, Priority
+from app.schemas import (
+    DEFAULT_PROJECT_NAME,
+    NoteType,
+    Priority,
+    SaveNoteRequest,
+    SaveNoteResponse,
+)
 
 
 _NOTE_TYPES_SQL = ", ".join(f"'{value}'" for value in get_args(NoteType))
@@ -85,3 +91,73 @@ def init_db(db_path: str | Path | None = None) -> None:
     """Create the database tables and indexes if they do not exist."""
     with get_db(db_path) as connection:
         connection.executescript(SCHEMA_SQL)
+
+
+def create_note(
+    payload: SaveNoteRequest,
+    db_path: str | Path | None = None,
+) -> SaveNoteResponse:
+    """Persist a reviewed note and its tasks in one transaction."""
+    project_name = (payload.project_name or "").strip() or DEFAULT_PROJECT_NAME
+    task_ids: list[int] = []
+
+    with get_db(db_path) as connection:
+        connection.execute(
+            "INSERT INTO projects (name) VALUES (?) ON CONFLICT(name) DO NOTHING",
+            (project_name,),
+        )
+        project = connection.execute(
+            "SELECT id FROM projects WHERE name = ? COLLATE NOCASE",
+            (project_name,),
+        ).fetchone()
+        if project is None:
+            raise RuntimeError("Project was not available after insert or lookup.")
+        project_id = project["id"]
+
+        note_cursor = connection.execute(
+            """
+            INSERT INTO notes (
+                project_id, title, raw_text, summary, note_date, note_type
+            ) VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (
+                project_id,
+                payload.title,
+                payload.raw_text,
+                payload.summary,
+                payload.note_date.isoformat(),
+                payload.note_type,
+            ),
+        )
+        note_id = note_cursor.lastrowid
+
+        for item in payload.action_items:
+            task_cursor = connection.execute(
+                """
+                INSERT INTO tasks (
+                    note_id,
+                    project_id,
+                    task,
+                    owner,
+                    due_date,
+                    raw_date_phrase,
+                    priority,
+                    is_ambiguous,
+                    source_quote
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    note_id,
+                    project_id,
+                    item.task,
+                    item.owner,
+                    item.due_date.isoformat() if item.due_date else None,
+                    item.raw_date_phrase,
+                    item.priority,
+                    int(item.is_ambiguous),
+                    item.source_quote,
+                ),
+            )
+            task_ids.append(task_cursor.lastrowid)
+
+    return SaveNoteResponse(note_id=note_id, task_ids=task_ids)
