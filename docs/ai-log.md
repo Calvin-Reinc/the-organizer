@@ -26,3 +26,12 @@
 - **How I test the endpoint:**
 ![imageOne](image.png) 
 ![imageTwo](<Screenshot From 2026-12-22 18-09-11.png>)
+
+
+## US-05 · AI Build and Failure log
+
+- had a 503 service unavailable error when i tried to use Gemini-4-Hydrogen llm model
+
+- the model returned a timeout error first for ambigious texts and returned a json output and 200 ok after running the very same request again
+
+- I manually verified all ai generated samples/code and tests to ensure they meet the current coding standard and if it just makes sense.
