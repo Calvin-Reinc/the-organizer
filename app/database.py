@@ -11,8 +11,10 @@ from app.schemas import (
     Priority,
     SaveNoteRequest,
     SaveNoteResponse,
+    TaskItem,
     TaskListResponse,
     TaskSummary,
+    TaskUpdateRequest,
 )
 
 
@@ -233,27 +235,7 @@ def list_tasks(
     with get_db(db_path) as connection:
         rows = connection.execute(query, parameters).fetchall()
 
-    tasks = [
-        {
-            "id": row["id"],
-            "task_id": row["id"],
-            "task": row["task"],
-            "owner": row["owner"],
-            "due_date": row["due_date"],
-            "raw_date_phrase": row["raw_date_phrase"],
-            "priority": row["priority"],
-            "is_ambiguous": bool(row["is_ambiguous"]),
-            "status": row["status"],
-            "source_quote": row["source_quote"],
-            "project_id": row["project_id"],
-            "project_name": row["project_name"],
-            "note_id": row["note_id"],
-            "note_title": row["note_title"],
-            "created_at": row["created_at"],
-            "updated_at": row["updated_at"],
-        }
-        for row in rows
-    ]
+    tasks = [_task_item_data(row) for row in rows]
 
     today = date.today().isoformat()
     summary = TaskSummary(
@@ -277,6 +259,76 @@ def list_tasks(
     )
 
     return TaskListResponse(tasks=tasks, summary=summary)
+
+
+def _task_item_data(row: sqlite3.Row) -> dict[str, object]:
+    return {
+        "id": row["id"],
+        "task_id": row["id"],
+        "task": row["task"],
+        "owner": row["owner"],
+        "due_date": row["due_date"],
+        "raw_date_phrase": row["raw_date_phrase"],
+        "priority": row["priority"],
+        "is_ambiguous": bool(row["is_ambiguous"]),
+        "status": row["status"],
+        "source_quote": row["source_quote"],
+        "project_id": row["project_id"],
+        "project_name": row["project_name"],
+        "note_id": row["note_id"],
+        "note_title": row["note_title"],
+        "created_at": row["created_at"],
+        "updated_at": row["updated_at"],
+    }
+
+
+def update_task(
+    task_id: int,
+    payload: TaskUpdateRequest,
+    db_path: str | Path | None = None,
+) -> TaskItem | None:
+    """Update only supplied task fields and return the current task, if it exists."""
+    values = payload.model_dump(exclude_unset=True)
+    if "due_date" in values and values["due_date"] is not None:
+        values["due_date"] = values["due_date"].isoformat()
+    if "is_ambiguous" in values and values["is_ambiguous"] is not None:
+        values["is_ambiguous"] = int(values["is_ambiguous"])
+
+    with get_db(db_path) as connection:
+        cursor = connection.execute("SELECT 1 FROM tasks WHERE id = ?", (task_id,))
+        if cursor.fetchone() is None:
+            return None
+
+        assignments = ", ".join(f"{field} = ?" for field in values)
+        connection.execute(
+            f"UPDATE tasks SET {assignments}, updated_at = datetime('now') WHERE id = ?",
+            (*values.values(), task_id),
+        )
+        row = connection.execute(
+            """
+            SELECT
+                t.id, t.task, t.owner, t.due_date, t.raw_date_phrase,
+                t.priority, t.is_ambiguous, t.status, t.source_quote,
+                t.project_id, p.name AS project_name, t.note_id,
+                n.title AS note_title, t.created_at, t.updated_at
+            FROM tasks AS t
+            JOIN projects AS p ON p.id = t.project_id
+            JOIN notes AS n ON n.id = t.note_id
+            WHERE t.id = ?
+            """,
+            (task_id,),
+        ).fetchone()
+
+    if row is None:
+        return None
+    return TaskItem.model_validate(_task_item_data(row))
+
+
+def delete_task(task_id: int, db_path: str | Path | None = None) -> bool:
+    """Delete a task, returning whether a row was removed."""
+    with get_db(db_path) as connection:
+        cursor = connection.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
+    return cursor.rowcount > 0
 
 
 # A descriptive alias for callers that prefer the singular "get" terminology.

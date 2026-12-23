@@ -1,8 +1,8 @@
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Response
 from contextlib import asynccontextmanager
 from typing import Literal
 from app.config import settings  # noqa: F401 - ensures env vars load on startup
-from app.database import create_note, get_tasks, init_db
+from app.database import create_note, delete_task, get_tasks, init_db, update_task
 from app.llm_client import (
     LLMResponseError,
     LLMUnavailableError,
@@ -13,7 +13,9 @@ from app.schemas import (
     NoteExtractRequest,
     SaveNoteRequest,
     SaveNoteResponse,
+    TaskItem,
     TaskListResponse,
+    TaskUpdateRequest,
 )
 
 
@@ -65,3 +67,18 @@ def get_task_list(
         is_ambiguous=is_ambiguous,
         due_state=due_state,
     )
+
+
+@app.patch("/api/tasks/{task_id}", response_model=TaskItem)
+def patch_task(task_id: int, payload: TaskUpdateRequest) -> TaskItem:
+    task = update_task(task_id, payload)
+    if task is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return task
+
+
+@app.delete("/api/tasks/{task_id}", status_code=204)
+def remove_task(task_id: int) -> Response:
+    if not delete_task(task_id):
+        raise HTTPException(status_code=404, detail="Task not found")
+    return Response(status_code=204)
