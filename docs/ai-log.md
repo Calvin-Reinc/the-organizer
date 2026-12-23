@@ -62,3 +62,9 @@
 - **What I used AI for:** Implementing project rollups, project-filtered note archive responses with nested action items, and note deletion.
 - **Verification:** The complete pytest suite passed (32 tests). An isolated API smoke check verified rollups, filtering, original note text, nested tasks, note deletion and its task cascade, and `404` for a deleted note.
 - **Review:** The existing SQLite foreign key already cascades note deletion to tasks, so the implementation reuses it without a schema change. `next_due_date` is the earliest non-past due date among a project's open tasks.
+
+
+## US-11 · Idempotent Demo Seed (2026-12-23)
+- **What I used AI for:** Adding a committed `samples/seed.json` fixture, a transactional/idempotent SQLite seeder, the `POST /api/demo/seed` endpoint, and startup seeding for empty databases.
+- **Verification:** Focused database and API tests cover fixture counts, repeated seed calls, startup-only empty-DB behavior, and no duplicate notes or tasks.
+- **Review:** Idempotency is enforced by exact fixture note/task identity checks. Startup seeding does not overwrite or seed a database that already contains notes.

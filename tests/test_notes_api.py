@@ -14,6 +14,11 @@ def api_client_with_database(monkeypatch, tmp_path: Path):
     monkeypatch.setattr(main_module, "init_db", lambda: database.init_db(db_path))
     monkeypatch.setattr(
         main_module,
+        "auto_seed_demo_if_empty",
+        lambda: None,
+    )
+    monkeypatch.setattr(
+        main_module,
         "create_note",
         lambda payload: database.create_note(payload, db_path),
     )
@@ -77,6 +82,11 @@ def test_save_note_endpoint_returns_created_note_and_task_ids(
     monkeypatch.setattr(main_module, "init_db", lambda: database.init_db(db_path))
     monkeypatch.setattr(
         main_module,
+        "auto_seed_demo_if_empty",
+        lambda: None,
+    )
+    monkeypatch.setattr(
+        main_module,
         "create_note",
         lambda payload: database.create_note(payload, db_path),
     )
@@ -114,6 +124,7 @@ def test_save_note_endpoint_returns_created_note_and_task_ids(
 
 def test_save_note_endpoint_rejects_invalid_request(monkeypatch) -> None:
     monkeypatch.setattr(main_module, "init_db", lambda: None)
+    monkeypatch.setattr(main_module, "auto_seed_demo_if_empty", lambda: None)
 
     with TestClient(main_module.app) as client:
         response = client.post(
@@ -134,6 +145,11 @@ def test_tasks_endpoint_filters_and_rejects_invalid_filters(
 ) -> None:
     db_path = tmp_path / "organiser.db"
     monkeypatch.setattr(main_module, "init_db", lambda: database.init_db(db_path))
+    monkeypatch.setattr(
+        main_module,
+        "auto_seed_demo_if_empty",
+        lambda : database.auto_seed_demo_if_empty(db_path),
+    )
     monkeypatch.setattr(
         main_module,
         "create_note",
@@ -198,6 +214,11 @@ def test_patch_and_delete_task_endpoints(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setattr(main_module, "init_db", lambda: database.init_db(db_path))
     monkeypatch.setattr(
         main_module,
+        "auto_seed_demo_if_empty",
+        lambda: None,
+    )
+    monkeypatch.setattr(
+        main_module,
         "create_note",
         lambda payload: database.create_note(payload, db_path),
     )
@@ -256,6 +277,46 @@ def test_patch_and_delete_task_endpoints(monkeypatch, tmp_path: Path) -> None:
     assert deleted.status_code == 204
     assert missing_delete.status_code == 404
     assert listed_after_delete.json()["summary"]["total"] == 0
+
+
+def test_demo_seed_endpoint_is_repeatable(monkeypatch, tmp_path: Path) -> None:
+    db_path = tmp_path / "organiser.db"
+    monkeypatch.setattr(main_module, "init_db", lambda: database.init_db(db_path))
+    monkeypatch.setattr(
+        main_module,
+        "auto_seed_demo_if_empty",
+        lambda: None,
+    )
+    monkeypatch.setattr(
+        main_module,
+        "seed_demo_data",
+        lambda: database.seed_demo_data(db_path),
+    )
+    monkeypatch.setattr(
+        main_module,
+        "list_notes",
+        lambda **filters: database.list_notes(db_path=db_path, **filters),
+    )
+    monkeypatch.setattr(
+        main_module,
+        "get_tasks",
+        lambda **filters: database.list_tasks(db_path=db_path, **filters),
+    )
+
+    with TestClient(main_module.app) as client:
+        first = client.post("/api/demo/seed")
+        second = client.post("/api/demo/seed")
+        notes = client.get("/api/notes")
+        tasks = client.get("/api/tasks")
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert first.json()["note_count"] == 3
+    assert first.json()["task_count"] == 14
+    assert second.json()["notes_created"] == 0
+    assert second.json()["tasks_created"] == 0
+    assert len(notes.json()["notes"]) == 3
+    assert len(tasks.json()["tasks"]) == 14
 
 
 def test_archive_endpoints_return_empty_lists_and_validate_project_filter(

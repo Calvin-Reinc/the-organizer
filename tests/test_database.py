@@ -4,7 +4,15 @@ from pathlib import Path
 
 import pytest
 
-from app.database import create_note, delete_task, get_db, init_db, update_task
+from app.database import (
+    auto_seed_demo_if_empty,
+    create_note,
+    delete_task,
+    get_db,
+    init_db,
+    seed_demo_data,
+    update_task,
+)
 from app.schemas import SaveNoteRequest, TaskUpdateRequest
 
 
@@ -353,3 +361,40 @@ def test_update_task_returns_none_for_missing_id(tmp_path: Path) -> None:
     init_db(db_path)
 
     assert update_task(999, TaskUpdateRequest(status="done"), db_path) is None
+
+
+def test_seed_demo_data_loads_fixture_and_is_idempotent(tmp_path: Path) -> None:
+    db_path = tmp_path / "organiser.db"
+
+    first = seed_demo_data(db_path)
+    second = seed_demo_data(db_path)
+
+    assert first.seeded is True
+    assert first.note_count == 3
+    assert first.task_count == 14
+    assert first.notes_created == 3
+    assert first.tasks_created == 14
+    assert second.notes_created == 0
+    assert second.tasks_created == 0
+    assert second.note_count == 3
+    assert second.task_count == 14
+
+    with get_db(db_path) as connection:
+        notes = connection.execute("SELECT COUNT(*) FROM notes").fetchone()[0]
+        tasks = connection.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
+
+    assert notes == 3
+    assert tasks == 14
+
+
+def test_auto_seed_only_runs_for_an_empty_database(tmp_path: Path) -> None:
+    db_path = tmp_path / "organiser.db"
+
+    seeded = auto_seed_demo_if_empty(db_path)
+    assert seeded is not None
+    assert seeded.note_count == 3
+
+    create_note(_save_request("Custom project"), db_path)
+    not_seeded = auto_seed_demo_if_empty(db_path)
+
+    assert not_seeded is None

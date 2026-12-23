@@ -73,6 +73,14 @@ class SaveNoteResponse(StrictSchema):
     task_ids: list[int]
 
 
+class DemoSeedResponse(StrictSchema):
+    seeded: bool
+    notes_created: int
+    tasks_created: int
+    note_count: int
+    task_count: int
+
+
 class TaskItem(StrictSchema):
     id: int
     task_id: int
