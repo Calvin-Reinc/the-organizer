@@ -45,7 +45,7 @@ Use this JSON shape:
 {{
   "title": "string",
   "project_name": "string",
-  "detected_note_type": "meeting",
+  "detected_note_type": "meeting" ,"voice_transcript", "brain_dump"
   "summary": "string",
   "action_items": [
     {{
@@ -102,6 +102,7 @@ def call_llm(prompt: str) -> str:
             "generationConfig": {
                 "responseMimeType": "application/json",
             },
+            
         }
         response = _post_json(
             url,
@@ -179,7 +180,9 @@ def extract(payload: NoteExtractRequest) -> ExtractionResult:
     last_error: ValidationError | LLMResponseError | json.JSONDecodeError | None = None
     for attempt in range(2):
         try:
+            
             raw_output = call_llm(prompt)
+
             parsed_output = json.loads(raw_output)
             parsed_output = _normalize_action_item_dates(parsed_output, payload.note_date)
             return ExtractionResult.model_validate(parsed_output)
@@ -187,5 +190,5 @@ def extract(payload: NoteExtractRequest) -> ExtractionResult:
             last_error = exc
             if attempt == 0:
                 continue
-
+    
     raise LLMResponseError("The AI output was not valid JSON or did not match the schema.") from last_error

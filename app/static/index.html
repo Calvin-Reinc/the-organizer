@@ -74,13 +74,164 @@
           aria-labelledby="tab-capture"
           tabindex="0"
         >
-          <div class="empty-card">
-            <p class="card-kicker">CAPTURE</p>
-            <h2>Turn a rough note into a clear next step.</h2>
-            <p>
-              The capture form and AI preview are not available yet. This shell
-              is ready for that workflow in a later update.
-            </p>
+          <div class="capture-layout">
+            <section class="compose-card" aria-labelledby="compose-title">
+              <div class="section-heading">
+                <div>
+                  <p class="card-kicker">CAPTURE</p>
+                  <h2 id="compose-title">Start with a rough note.</h2>
+                </div>
+              </div>
+
+              <form id="compose-form" novalidate>
+                <fieldset id="compose-fields">
+                  <label class="field-label" for="raw-note">What’s on your mind?</label>
+                  <textarea
+                    id="raw-note"
+                    name="raw_text"
+                    rows="8"
+                    maxlength="8000"
+                    placeholder="Paste meeting notes, a voice transcript, or a brain dump…"
+                    aria-describedby="privacy-inline char-count"
+                  ></textarea>
+
+                  <div class="compose-meta">
+                    <p id="privacy-inline" class="privacy-inline">
+                      Notes are sent to a third-party free-tier AI service. Do not
+                      paste confidential information.
+                    </p>
+                    <output id="char-count" class="char-count" for="raw-note" aria-live="polite">
+                      0 / 8,000
+                    </output>
+                  </div>
+
+                  <div class="capture-fields">
+                    <label class="form-field" for="note-date">
+                      <span>Note date</span>
+                      <input id="note-date" name="note_date" type="date">
+                    </label>
+                    <label class="form-field" for="note-type">
+                      <span>Note type</span>
+                      <select id="note-type" name="note_type">
+                        <option value="auto">Auto-detect</option>
+                        <option value="meeting">Meeting</option>
+                        <option value="voice_transcript">Voice transcript</option>
+                        <option value="brain_dump">Brain dump</option>
+                      </select>
+                    </label>
+                    <label class="form-field project-hint-field" for="project-hint">
+                      <span>Project hint <span class="optional-label">Optional</span></span>
+                      <input
+                        id="project-hint"
+                        name="project_hint"
+                        type="text"
+                        list="project-hint-options"
+                        autocomplete="off"
+                        placeholder="e.g. Website refresh"
+                      >
+                      <datalist id="project-hint-options"></datalist>
+                    </label>
+                  </div>
+
+                  <div class="compose-footer">
+                    <button id="extract-button" class="primary-button" type="submit">
+                      <span id="extract-spinner" class="spinner" aria-hidden="true" hidden></span>
+                      <span id="extract-button-label">Extract Action Items</span>
+                    </button>
+                    <p id="extract-status" class="extract-status" role="status" aria-live="polite" hidden>
+                      Reading your note…
+                    </p>
+                  </div>
+                </fieldset>
+              </form>
+            </section>
+
+            <section
+              id="preview-card"
+              class="preview-card"
+              aria-labelledby="preview-heading"
+              hidden
+            >
+              <div class="preview-heading">
+                <div>
+                  <p class="card-kicker">REVIEW BEFORE SAVING</p>
+                  <h2 id="preview-heading">Check the extracted details.</h2>
+                </div>
+                <span id="detected-note-type" class="type-pill"></span>
+              </div>
+
+              <div class="preview-fields">
+                <label class="form-field" for="preview-project-name">
+                  <span>Project</span>
+                  <input
+                    id="preview-project-name"
+                    class="project-badge-input"
+                    type="text"
+                    list="project-name-options"
+                    autocomplete="off"
+                  >
+                  <datalist id="project-name-options"></datalist>
+                </label>
+                <label class="form-field" for="preview-title">
+                  <span>Title</span>
+                  <input id="preview-title" type="text">
+                </label>
+                <label class="form-field" for="preview-summary">
+                  <span>Summary</span>
+                  <textarea id="preview-summary" rows="4"></textarea>
+                </label>
+              </div>
+
+              <div id="no-tasks-message" class="no-tasks-message" hidden>
+                <strong>No action items were detected.</strong>
+                <span>You can still save this note or add a task manually.</span>
+              </div>
+
+              <section id="ready-tasks-section" class="task-group" aria-labelledby="ready-tasks-heading">
+                <h3 id="ready-tasks-heading">Ready Action Items</h3>
+                <div id="ready-task-list" class="task-list"></div>
+              </section>
+
+              <section
+                id="clarification-tasks-section"
+                class="task-group task-group--clarification"
+                aria-labelledby="clarification-tasks-heading"
+              >
+                <h3 id="clarification-tasks-heading">Needs Clarification</h3>
+                <div id="clarification-task-list" class="task-list"></div>
+              </section>
+
+              <div class="preview-actions">
+                <button id="add-task-button" class="secondary-button" type="button">
+                  + Add task
+                </button>
+                <div class="preview-actions-end">
+                  <button id="discard-preview-button" class="text-button" type="button">
+                    Discard
+                  </button>
+                  <button id="save-note-button" class="primary-button" type="button">
+                    Save to Organiser
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <section
+              id="save-confirmation"
+              class="confirmation-card"
+              role="status"
+              aria-labelledby="save-confirmation-heading"
+              hidden
+            >
+              <div>
+                <p class="card-kicker">SAVED</p>
+                <h2 id="save-confirmation-heading">Your note is in the organiser.</h2>
+                <p>The note and its action items were saved successfully.</p>
+              </div>
+              <button class="primary-button" type="button" data-switch-tab="tasks">
+                View in Tasks <span aria-hidden="true">→</span>
+              </button>
+            </section>
           </div>
         </section>
 
