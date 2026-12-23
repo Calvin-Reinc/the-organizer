@@ -1,4 +1,5 @@
 import json
+from datetime import date
 from urllib import error, request
 
 from pydantic import ValidationError
@@ -138,6 +139,40 @@ def call_llm(prompt: str) -> str:
     raise LLMUnavailableError(f"Unsupported LLM provider: {provider}")
 
 
+def _normalize_action_item_dates(parsed_output: object, note_date: date) -> object:
+    if not isinstance(parsed_output, dict):
+        return parsed_output
+
+    action_items = parsed_output.get("action_items")
+    if not isinstance(action_items, list):
+        return parsed_output
+
+    for item in action_items:
+        if not isinstance(item, dict):
+            continue
+
+        due_date_value = item.get("due_date")
+        if due_date_value is None:
+            continue
+
+        if not isinstance(due_date_value, str):
+            item["due_date"] = None
+            item["is_ambiguous"] = True
+            continue
+
+        try:
+            due_date = date.fromisoformat(due_date_value)
+        except ValueError:
+            item["due_date"] = None
+            item["is_ambiguous"] = True
+            continue
+
+        if due_date < note_date:
+            item["is_ambiguous"] = True
+
+    return parsed_output
+
+
 def extract(payload: NoteExtractRequest) -> ExtractionResult:
     prompt = _build_prompt(payload)
 
@@ -146,6 +181,7 @@ def extract(payload: NoteExtractRequest) -> ExtractionResult:
         try:
             raw_output = call_llm(prompt)
             parsed_output = json.loads(raw_output)
+            parsed_output = _normalize_action_item_dates(parsed_output, payload.note_date)
             return ExtractionResult.model_validate(parsed_output)
         except (json.JSONDecodeError, ValidationError, LLMResponseError) as exc:
             last_error = exc

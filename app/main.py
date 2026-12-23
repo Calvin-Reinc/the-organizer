@@ -1,4 +1,7 @@
 from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from contextlib import asynccontextmanager
 from typing import Literal
 from app.config import settings  # noqa: F401 - ensures env vars load on startup
@@ -45,6 +48,26 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+
+
+@app.exception_handler(RequestValidationError)
+async def request_validation_handler(request, exc: RequestValidationError):
+    errors = exc.errors()
+    blank_text_error = any(
+        error.get("loc", ())[-1:] == ("raw_text",)
+        and error.get("ctx", {}).get("error", {}).args
+        and "raw_text must not be empty or whitespace" in str(error["ctx"]["error"])
+        for error in errors
+    )
+    if blank_text_error:
+        return JSONResponse(
+            status_code=400,
+            content={"detail": "raw_text must not be empty or whitespace"},
+        )
+    return JSONResponse(
+        status_code=422,
+        content={"detail": jsonable_encoder(errors)},
+    )
 
 
 @app.get("/health")

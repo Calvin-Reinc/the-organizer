@@ -68,3 +68,9 @@
 - **What I used AI for:** Adding a committed `samples/seed.json` fixture, a transactional/idempotent SQLite seeder, the `POST /api/demo/seed` endpoint, and startup seeding for empty databases.
 - **Verification:** Focused database and API tests cover fixture counts, repeated seed calls, startup-only empty-DB behavior, and no duplicate notes or tasks.
 - **Review:** Idempotency is enforced by exact fixture note/task identity checks. Startup seeding does not overwrite or seed a database that already contains notes.
+
+
+## US-12 · Edge-Case & Error Handling (2026-12-23)
+- **What I used AI for:** Hardening whitespace validation, LLM date normalization, provider error mapping, and focused pytest coverage.
+- **Changed / rejected:** Invalid or impossible LLM due dates are normalized before Pydantic validation instead of being retried as schema failures. Due dates before `note_date` remain in the result but are marked ambiguous.
+- **How it was verified:** Issue-specific tests cover whitespace `400` responses, malformed LLM output `502`, provider quota/auth failures `503`, empty action lists, and invalid/past date handling.
