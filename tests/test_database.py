@@ -1,4 +1,5 @@
 import sqlite3
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -216,3 +217,79 @@ def test_create_note_rolls_back_project_note_and_tasks_on_task_failure(
         }
 
     assert counts == {"projects": 0, "notes": 0, "tasks": 0}
+
+
+def test_list_tasks_filters_and_returns_consistent_summary(tmp_path: Path) -> None:
+    db_path = tmp_path / "organiser.db"
+    init_db(db_path)
+
+    today = date.today()
+    with get_db(db_path) as connection:
+        project_id = connection.execute(
+            "INSERT INTO projects (name) VALUES (?)",
+            ("Portfolio",),
+        ).lastrowid
+        note_id = connection.execute(
+            """
+            INSERT INTO notes (
+                project_id, title, raw_text, summary, note_date, note_type
+            ) VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (project_id, "Follow-up", "Raw text", "Summary", today.isoformat(), "meeting"),
+        ).lastrowid
+        task_rows = [
+            ("Fix homepage", "Me", (today - timedelta(days=1)).isoformat(), 0, "open"),
+            ("Send proposal", "Alex", (today + timedelta(days=1)).isoformat(), 1, "open"),
+            ("Review scope", None, None, 0, "open"),
+            ("Archive notes", "Bob", (today - timedelta(days=2)).isoformat(), 0, "done"),
+        ]
+        for task, owner, due_date, is_ambiguous, status in task_rows:
+            connection.execute(
+                """
+                INSERT INTO tasks (
+                    note_id, project_id, task, owner, due_date,
+                    priority, is_ambiguous, status, source_quote
+                ) VALUES (?, ?, ?, ?, ?, 'medium', ?, ?, ?)
+                """,
+                (
+                    note_id,
+                    project_id,
+                    task,
+                    owner,
+                    due_date,
+                    is_ambiguous,
+                    status,
+                    f"Source: {task}",
+                ),
+            )
+
+    from app.database import list_tasks
+
+    response = list_tasks(db_path=db_path)
+
+    assert response.summary.total == 4
+    assert response.summary.done == 1
+    assert response.summary.open == 3
+    assert response.summary.overdue == 1
+    assert response.summary.waiting_on == 2
+    assert response.summary.needs_clarification == 2
+    assert all(task.project_name == "Portfolio" for task in response.tasks)
+    assert all(task.note_title == "Follow-up" for task in response.tasks)
+
+    overdue = list_tasks(due_state="overdue", db_path=db_path)
+    assert [task.task for task in overdue.tasks] == ["Fix homepage"]
+
+    unassigned = list_tasks(owner_filter="unassigned", db_path=db_path)
+    assert [task.task for task in unassigned.tasks] == ["Review scope"]
+
+    me_tasks = list_tasks(owner_filter="me", db_path=db_path)
+    assert [task.task for task in me_tasks.tasks] == ["Fix homepage"]
+
+    waiting = list_tasks(owner_filter="waiting_on", db_path=db_path)
+    assert {task.task for task in waiting.tasks} == {"Send proposal", "Archive notes"}
+
+    ambiguous = list_tasks(is_ambiguous=True, db_path=db_path)
+    assert [task.task for task in ambiguous.tasks] == ["Send proposal"]
+
+    no_date = list_tasks(due_state="no_date", db_path=db_path)
+    assert [task.task for task in no_date.tasks] == ["Review scope"]

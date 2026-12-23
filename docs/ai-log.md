@@ -42,3 +42,9 @@
 - **What I used AI for:** Implementing the request/response schemas, transactional SQLite persistence, and API tests from the US-07 acceptance criteria.
 - **Verification:** Tested new/default and existing case-insensitive project handling, persisted note/task fields and IDs, invalid requests, and rollback when task insertion fails.
 - **Review:** Checked the implementation against `docs/backlog.md` and manually reviewed the request/response contract and stored fields.
+
+
+## US-08 · Master Tasks API & Progress Counts (2026-12-23)
+
+- **What I used AI for:** Implementing the task list endpoint, fixed filter meanings, and consistent progress counts from the US-08 acceptance criteria.
+- **Verification:** Ran the focused database/API tests and the complete pytest suite; all 29 tests passed, including task filter and summary coverage.

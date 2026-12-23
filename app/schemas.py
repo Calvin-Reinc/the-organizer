@@ -9,6 +9,9 @@ DEFAULT_PROJECT_NAME = "General / Unassigned"
 
 NoteType = Literal["auto", "meeting", "voice_transcript", "brain_dump"]
 Priority = Literal["low", "medium", "high"]
+TaskStatus = Literal["open", "done"]
+OwnerFilter = Literal["me", "waiting_on", "unassigned"]
+DueState = Literal["overdue", "upcoming", "no_date"]
 
 
 class StrictSchema(BaseModel):
@@ -68,3 +71,36 @@ class SaveNoteRequest(StrictSchema):
 class SaveNoteResponse(StrictSchema):
     note_id: int
     task_ids: list[int]
+
+
+class TaskItem(StrictSchema):
+    id: int
+    task_id: int
+    task: str
+    owner: str | None
+    due_date: date | None
+    raw_date_phrase: str | None
+    priority: Priority
+    is_ambiguous: bool
+    status: TaskStatus
+    source_quote: str
+    project_id: int
+    project_name: str
+    note_id: int
+    note_title: str
+    created_at: str
+    updated_at: str
+
+
+class TaskSummary(StrictSchema):
+    total: int
+    done: int
+    open: int
+    overdue: int
+    waiting_on: int
+    needs_clarification: int
+
+
+class TaskListResponse(StrictSchema):
+    tasks: list[TaskItem]
+    summary: TaskSummary

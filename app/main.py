@@ -1,7 +1,8 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from contextlib import asynccontextmanager
+from typing import Literal
 from app.config import settings  # noqa: F401 - ensures env vars load on startup
-from app.database import create_note, init_db
+from app.database import create_note, get_tasks, init_db
 from app.llm_client import (
     LLMResponseError,
     LLMUnavailableError,
@@ -12,6 +13,7 @@ from app.schemas import (
     NoteExtractRequest,
     SaveNoteRequest,
     SaveNoteResponse,
+    TaskListResponse,
 )
 
 
@@ -46,3 +48,20 @@ def extract_note(payload: NoteExtractRequest) -> ExtractionResult:
 @app.post("/api/notes", response_model=SaveNoteResponse, status_code=201)
 def save_reviewed_note(payload: SaveNoteRequest) -> SaveNoteResponse:
     return create_note(payload)
+
+
+@app.get("/api/tasks", response_model=TaskListResponse)
+def get_task_list(
+    status: Literal["open", "done"] | None = None,
+    project_id: int | None = Query(default=None, ge=1),
+    owner_filter: Literal["me", "waiting_on", "unassigned"] | None = None,
+    is_ambiguous: bool | None = None,
+    due_state: Literal["overdue", "upcoming", "no_date"] | None = None,
+) -> TaskListResponse:
+    return get_tasks(
+        status=status,
+        project_id=project_id,
+        owner_filter=owner_filter,
+        is_ambiguous=is_ambiguous,
+        due_state=due_state,
+    )
