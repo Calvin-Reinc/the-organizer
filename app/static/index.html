@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta
+      name="description"
+      content="A simple organiser for freelance notes, projects, and tasks."
+    >
+    <title>Freelance &amp; Project AI Organiser</title>
+    <link rel="stylesheet" href="/static/styles.css">
+    <script src="/static/app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="app-header">
+        <div class="brand">
+          <p class="eyebrow">FREELANCE ORGANISING</p>
+          <h1>Freelance &amp; Project AI Organiser</h1>
+        </div>
+        <p class="privacy-notice">
+          Public demo <span aria-hidden="true">·</span> Free-tier AI service
+        </p>
+      </header>
+
+      <main>
+        <nav class="tab-list" role="tablist" aria-label="Organiser sections">
+          <button
+            id="tab-capture"
+            class="tab-button"
+            type="button"
+            role="tab"
+            aria-selected="true"
+            aria-controls="panel-capture"
+            tabindex="0"
+            data-tab="capture"
+          >Capture</button>
+          <button
+            id="tab-tasks"
+            class="tab-button"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            aria-controls="panel-tasks"
+            tabindex="-1"
+            data-tab="tasks"
+          >Tasks</button>
+          <button
+            id="tab-projects"
+            class="tab-button"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            aria-controls="panel-projects"
+            tabindex="-1"
+            data-tab="projects"
+          >Projects</button>
+          <button
+            id="tab-notes"
+            class="tab-button"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            aria-controls="panel-notes"
+            tabindex="-1"
+            data-tab="notes"
+          >Notes</button>
+        </nav>
+
+        <section
+          id="panel-capture"
+          class="tab-panel"
+          role="tabpanel"
+          aria-labelledby="tab-capture"
+          tabindex="0"
+        >
+          <div class="empty-card">
+            <p class="card-kicker">CAPTURE</p>
+            <h2>Turn a rough note into a clear next step.</h2>
+            <p>
+              The capture form and AI preview are not available yet. This shell
+              is ready for that workflow in a later update.
+            </p>
+          </div>
+        </section>
+
+        <section
+          id="panel-tasks"
+          class="tab-panel"
+          role="tabpanel"
+          aria-labelledby="tab-tasks"
+          tabindex="0"
+          hidden
+        >
+          <div class="empty-card">
+            <p class="card-kicker">TASKS</p>
+            <h2>Your task list will live here.</h2>
+            <p>
+              Tasks will appear here when the task view is connected. No tasks
+              are being shown or managed in this shell yet.
+            </p>
+            <button class="action-button" type="button" data-switch-tab="capture">
+              View Capture
+            </button>
+          </div>
+        </section>
+
+        <section
+          id="panel-projects"
+          class="tab-panel"
+          role="tabpanel"
+          aria-labelledby="tab-projects"
+          tabindex="0"
+          hidden
+        >
+          <div class="empty-card">
+            <p class="card-kicker">PROJECTS</p>
+            <h2>Keep your work grouped by project.</h2>
+            <p>
+              Project summaries will appear here when the projects view is
+              connected. This page does not create or edit projects yet.
+            </p>
+            <button class="action-button" type="button" data-switch-tab="capture">
+              View Capture
+            </button>
+          </div>
+        </section>
+
+        <section
+          id="panel-notes"
+          class="tab-panel"
+          role="tabpanel"
+          aria-labelledby="tab-notes"
+          tabindex="0"
+          hidden
+        >
+          <div class="empty-card">
+            <p class="card-kicker">NOTES</p>
+            <h2>Your saved notes will be easy to find.</h2>
+            <p>
+              The notes archive is not connected yet, so no saved notes are
+              displayed here.
+            </p>
+            <button class="action-button" type="button" data-switch-tab="capture">
+              View Capture
+            </button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div
+      id="toast-container"
+      class="toast-container"
+      aria-live="polite"
+      aria-atomic="false"
+    ></div>
+  </body>
+</html>

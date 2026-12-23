@@ -122,6 +122,7 @@ def seed_demo_data(db_path: str | Path | None = None) -> DemoSeedResponse:
                 "INSERT INTO projects (name) VALUES (?) ON CONFLICT(name) DO NOTHING",
                 (project_name,),
             )
+            # tests if the project was created
             project = connection.execute(
                 "SELECT id FROM projects WHERE name = ? COLLATE NOCASE",
                 (project_name,),

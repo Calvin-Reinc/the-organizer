@@ -1,11 +1,13 @@
 from collections import deque
+from pathlib import Path
 from threading import Lock
 from time import monotonic
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 from typing import Literal
 from app.config import settings  # noqa: F401 - ensures env vars load on startup
@@ -54,6 +56,9 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+static_dir = Path(__file__).resolve().parent / "static"
+app.mount("/static", StaticFiles(directory=static_dir), name="static")
+
 EXTRACT_RATE_LIMIT = 10
 EXTRACT_RATE_WINDOW_SECONDS = 60
 _extract_requests: dict[str, deque[float]] = {}
@@ -90,6 +95,11 @@ def _check_extract_rate_limit(request: Request) -> None:
 def _reset_extract_rate_limiter() -> None:
     with _extract_rate_lock:
         _extract_requests.clear()
+
+
+@app.get("/", include_in_schema=False)
+def serve_spa() -> FileResponse:
+    return FileResponse(static_dir / "index.html")
 
 
 @app.exception_handler(RequestValidationError)
