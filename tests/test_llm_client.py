@@ -1,5 +1,6 @@
 import json
 from datetime import date
+from urllib import error
 
 import pytest
 from fastapi.testclient import TestClient
@@ -135,3 +136,142 @@ def test_extract_endpoint_maps_provider_failure(monkeypatch: pytest.MonkeyPatch)
 
     assert response.status_code == 503
     assert "Extraction unavailable" in response.json()["detail"]
+
+
+def test_extract_endpoint_rejects_whitespace_with_400() -> None:
+    response = client.post(
+        "/api/extract",
+        json={"raw_text": "   ", "note_type": "meeting"},
+    )
+
+    assert response.status_code == 400
+    assert "raw_text" in response.json()["detail"]
+
+
+def test_extract_normalizes_invalid_and_past_due_dates(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    output = json.dumps(
+        {
+            "title": "Date handling",
+            "detected_note_type": "meeting",
+            "summary": "Review the task dates.",
+            "action_items": [
+                {
+                    "task": "Handle impossible date",
+                    "due_date": "2026-02-30",
+                    "is_ambiguous": False,
+                    "source_quote": "Handle it on February 30.",
+                },
+                {
+                    "task": "Handle past date",
+                    "due_date": "2026-03-01",
+                    "is_ambiguous": False,
+                    "source_quote": "Handle it on March 1.",
+                },
+                {
+                    "task": "Handle unparseable date",
+                    "due_date": "next whenever",
+                    "is_ambiguous": False,
+                    "source_quote": "Handle it next whenever.",
+                },
+            ],
+        }
+    )
+    monkeypatch.setattr(llm_client, "call_llm", lambda prompt: output)
+
+    result = llm_client.extract(
+        NoteExtractRequest(
+            raw_text="Handle these tasks.",
+            note_date=date(2026, 3, 6),
+            note_type="meeting",
+        )
+    )
+
+    assert result.action_items[0].due_date is None
+    assert result.action_items[0].is_ambiguous is True
+    assert result.action_items[1].due_date == date(2026, 3, 1)
+    assert result.action_items[1].is_ambiguous is True
+    assert result.action_items[2].due_date is None
+    assert result.action_items[2].is_ambiguous is True
+
+
+def test_extract_endpoint_maps_malformed_output_to_502(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(llm_client, "call_llm", lambda prompt: "{bad")
+
+    response = client.post(
+        "/api/extract",
+        json={"raw_text": "Send the revised quote."},
+    )
+
+    assert response.status_code == 502
+    assert "Extraction failed" in response.json()["detail"]
+
+
+def test_extract_accepts_zero_action_items(monkeypatch: pytest.MonkeyPatch) -> None:
+    output = json.dumps(
+        {
+            "title": "Vague update",
+            "detected_note_type": "brain_dump",
+            "summary": "No concrete actions were identified.",
+            "action_items": [],
+        }
+    )
+    monkeypatch.setattr(llm_client, "call_llm", lambda prompt: output)
+
+    result = llm_client.extract(
+        NoteExtractRequest(
+            raw_text="Maybe explore an idea sometime.",
+            note_type="brain_dump",
+        )
+    )
+
+    assert result.action_items == []
+    assert "No concrete actions" in result.summary
+
+
+@pytest.mark.parametrize(
+    ("status_code", "message"),
+    [
+        (429, "quota or rate limit"),
+        (401, "rejected the API key"),
+    ],
+)
+def test_post_json_maps_provider_access_failures(
+    monkeypatch: pytest.MonkeyPatch,
+    status_code: int,
+    message: str,
+) -> None:
+    def unavailable(*args, **kwargs):
+        raise error.HTTPError(
+            url="https://provider.example.test",
+            code=status_code,
+            msg="provider failure",
+            hdrs=None,
+            fp=None,
+        )
+
+    monkeypatch.setattr(llm_client.request, "urlopen", unavailable)
+
+    with pytest.raises(llm_client.LLMUnavailableError, match=message):
+        llm_client._post_json(
+            "https://provider.example.test",
+            {"Content-Type": "application/json"},
+            {},
+        )
+
+
+def test_post_json_maps_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    def timeout(*args, **kwargs):
+        raise TimeoutError
+
+    monkeypatch.setattr(llm_client.request, "urlopen", timeout)
+
+    with pytest.raises(llm_client.LLMUnavailableError, match="timed out"):
+        llm_client._post_json(
+            "https://provider.example.test",
+            {"Content-Type": "application/json"},
+            {},
+        )

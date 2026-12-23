@@ -136,7 +136,7 @@ def test_save_note_endpoint_rejects_invalid_request(monkeypatch) -> None:
             },
         )
 
-    assert response.status_code == 422
+    assert response.status_code == 400
 
 
 def test_tasks_endpoint_filters_and_rejects_invalid_filters(
