@@ -89,3 +89,8 @@
 - **What I used AI for:** Building the vanilla HTML/CSS/JavaScript tab shell, hash navigation, shared request/toast helpers, and static FastAPI routes.
 - **Verification:** Added route/asset smoke tests and checked that the existing health and API routes remain registered.
 - **Scope note:** US-15 is intentionally skipped; no workspace indicator or selector was added.
+
+- The Llm model didn't want to return the structured json at first, but that was not the main error, specific models have different ways of handling prompts(the way i see it).
+- I also hit the RPD quota while trying to debug the ai issue
+- i sent a brain-dump text and it held me on for a long time of debugging
+
