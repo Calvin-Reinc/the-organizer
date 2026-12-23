@@ -79,3 +79,8 @@
 ## US-13 · Input Cap & Basic Rate Limit (2026-12-23)
 - **What I used AI for:** Adding a request-size cap and an in-memory per-IP extraction throttle with focused endpoint/schema tests.
 - **How it was verified:** Tests cover text longer than 8,000 characters returning `400`, 10 allowed extraction requests per IP per minute, and the next request returning `429` with a retry message.
+
+## US-14 · Lightweight pytest Suite (2026-12-23)
+- **What I used AI for:** Adding a mocked extraction test for first-person owner normalization to `"Me"`.
+- **Verification:** `pytest -q` passed offline (49 tests). Existing tests cover schema validation, database CRUD, task filters and counts, date edge cases, and the `400`/`429`/`502` paths. LLM responses are mocked.
+- **Surprise:** `pytest` was not initially available in the environment; installing the already-declared dependencies from `requirements.txt` made it available. The suite reports one Starlette/httpx deprecation warning.

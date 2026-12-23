@@ -37,6 +37,37 @@ def test_prompt_uses_note_date_owner_and_existing_projects() -> None:
     assert "Never invent a date" in prompt
 
 
+def test_extract_normalizes_first_person_commitment_to_me(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    output = json.dumps(
+        {
+            "title": "Report follow-up",
+            "detected_note_type": "meeting",
+            "summary": "Send the report.",
+            "action_items": [
+                {
+                    "task": "Send the report",
+                    "owner": "Me",
+                    "is_ambiguous": False,
+                    "source_quote": "I'll send the report.",
+                }
+            ],
+        }
+    )
+    prompts: list[str] = []
+    monkeypatch.setattr(
+        llm_client,
+        "call_llm",
+        lambda prompt: prompts.append(prompt) or output,
+    )
+
+    result = llm_client.extract(NoteExtractRequest(raw_text="I'll send the report."))
+
+    assert "Normalize first-person commitments" in prompts[0]
+    assert result.action_items[0].owner == "Me"
+
+
 def test_extract_retries_malformed_json(monkeypatch: pytest.MonkeyPatch) -> None:
     outputs = iter(
         [
