@@ -12,6 +12,7 @@ Priority = Literal["low", "medium", "high"]
 TaskStatus = Literal["open", "done"]
 OwnerFilter = Literal["me", "waiting_on", "unassigned"]
 DueState = Literal["overdue", "upcoming", "no_date"]
+MAX_RAW_TEXT_LENGTH = 8000
 
 
 class StrictSchema(BaseModel):
@@ -19,7 +20,7 @@ class StrictSchema(BaseModel):
 
 
 class NoteExtractRequest(StrictSchema):
-    raw_text: str = Field(min_length=1)
+    raw_text: str = Field(min_length=1, max_length=MAX_RAW_TEXT_LENGTH)
     note_date: date = Field(default_factory=date.today)
     note_type: NoteType = "auto"
     project_hint: str | None = None

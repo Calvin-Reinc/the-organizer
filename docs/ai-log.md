@@ -74,3 +74,8 @@
 - **What I used AI for:** Hardening whitespace validation, LLM date normalization, provider error mapping, and focused pytest coverage.
 - **Changed / rejected:** Invalid or impossible LLM due dates are normalized before Pydantic validation instead of being retried as schema failures. Due dates before `note_date` remain in the result but are marked ambiguous.
 - **How it was verified:** Issue-specific tests cover whitespace `400` responses, malformed LLM output `502`, provider quota/auth failures `503`, empty action lists, and invalid/past date handling.
+
+
+## US-13 · Input Cap & Basic Rate Limit (2026-12-23)
+- **What I used AI for:** Adding a request-size cap and an in-memory per-IP extraction throttle with focused endpoint/schema tests.
+- **How it was verified:** Tests cover text longer than 8,000 characters returning `400`, 10 allowed extraction requests per IP per minute, and the next request returning `429` with a retry message.

@@ -13,6 +13,13 @@ from app.schemas import ExtractionResult, NoteExtractRequest
 client = TestClient(main_module.app)
 
 
+@pytest.fixture(autouse=True)
+def reset_extract_rate_limiter() -> None:
+    main_module._reset_extract_rate_limiter()
+    yield
+    main_module._reset_extract_rate_limiter()
+
+
 def test_prompt_uses_note_date_owner_and_existing_projects() -> None:
     request = NoteExtractRequest(
         raw_text="I'll send the report next Thursday.",
@@ -121,6 +128,57 @@ def test_extract_endpoint_returns_validated_json(monkeypatch: pytest.MonkeyPatch
 
     assert response.status_code == 200
     assert response.json()["title"] == "Meeting follow-up"
+
+
+def test_extract_endpoint_rejects_text_over_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    called = False
+
+    def should_not_run(payload: NoteExtractRequest) -> ExtractionResult:
+        nonlocal called
+        called = True
+        raise AssertionError("LLM extraction should not run for oversized input")
+
+    monkeypatch.setattr(main_module, "extract", should_not_run)
+
+    response = client.post(
+        "/api/extract",
+        json={"raw_text": "x" * 8001},
+    )
+
+    assert response.status_code == 400
+    assert "8000" in response.json()["detail"]
+    assert called is False
+
+
+def test_extract_endpoint_rate_limits_per_ip(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        main_module,
+        "extract",
+        lambda payload: ExtractionResult(
+            title="Meeting follow-up",
+            detected_note_type="meeting",
+            summary="Send the revised quote.",
+            action_items=[],
+        ),
+    )
+
+    headers = {"X-Forwarded-For": "203.0.113.10"}
+    for _ in range(main_module.EXTRACT_RATE_LIMIT):
+        response = client.post(
+            "/api/extract",
+            json={"raw_text": "Send the revised quote."},
+            headers=headers,
+        )
+        assert response.status_code == 200
+
+    limited_response = client.post(
+        "/api/extract",
+        json={"raw_text": "Send the revised quote."},
+        headers=headers,
+    )
+
+    assert limited_response.status_code == 429
+    assert "Please wait a minute" in limited_response.json()["detail"]
 
 
 def test_extract_endpoint_maps_provider_failure(monkeypatch: pytest.MonkeyPatch) -> None:
