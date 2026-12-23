@@ -1,4 +1,8 @@
-from fastapi import FastAPI, HTTPException, Query, Response
+from collections import deque
+from threading import Lock
+from time import monotonic
+
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -24,6 +28,7 @@ from app.llm_client import (
 )
 from app.schemas import (
     ExtractionResult,
+    MAX_RAW_TEXT_LENGTH,
     NoteListResponse,
     NoteExtractRequest,
     ProjectListResponse,
@@ -49,20 +54,69 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+EXTRACT_RATE_LIMIT = 10
+EXTRACT_RATE_WINDOW_SECONDS = 60
+_extract_requests: dict[str, deque[float]] = {}
+_extract_rate_lock = Lock()
+
+
+def _extract_client_ip(request: Request) -> str:
+    forwarded_for = request.headers.get("x-forwarded-for")
+    if forwarded_for:
+        return forwarded_for.split(",", 1)[0].strip()
+    if request.client:
+        return request.client.host
+    return "unknown"
+
+
+def _check_extract_rate_limit(request: Request) -> None:
+    ip_address = _extract_client_ip(request)
+    now = monotonic()
+
+    with _extract_rate_lock:
+        timestamps = _extract_requests.setdefault(ip_address, deque())
+        while timestamps and now - timestamps[0] >= EXTRACT_RATE_WINDOW_SECONDS:
+            timestamps.popleft()
+
+        if len(timestamps) >= EXTRACT_RATE_LIMIT:
+            raise HTTPException(
+                status_code=429,
+                detail="Too many extraction requests. Please wait a minute and try again.",
+            )
+
+        timestamps.append(now)
+
+
+def _reset_extract_rate_limiter() -> None:
+    with _extract_rate_lock:
+        _extract_requests.clear()
+
 
 @app.exception_handler(RequestValidationError)
 async def request_validation_handler(request, exc: RequestValidationError):
     errors = exc.errors()
     blank_text_error = any(
         error.get("loc", ())[-1:] == ("raw_text",)
-        and error.get("ctx", {}).get("error", {}).args
-        and "raw_text must not be empty or whitespace" in str(error["ctx"]["error"])
+        and "raw_text must not be empty or whitespace"
+        in str(getattr(error.get("ctx", {}).get("error"), "args", ""))
         for error in errors
     )
     if blank_text_error:
         return JSONResponse(
             status_code=400,
             content={"detail": "raw_text must not be empty or whitespace"},
+        )
+    text_too_long_error = any(
+        error.get("loc", ())[-1:] == ("raw_text",)
+        and error.get("ctx", {}).get("max_length") == MAX_RAW_TEXT_LENGTH
+        for error in errors
+    )
+    if text_too_long_error:
+        return JSONResponse(
+            status_code=400,
+            content={
+                "detail": f"raw_text must be {MAX_RAW_TEXT_LENGTH} characters or fewer"
+            },
         )
     return JSONResponse(
         status_code=422,
@@ -76,7 +130,8 @@ def health_check() -> dict[str, str]:
 
 
 @app.post("/api/extract", response_model=ExtractionResult)
-def extract_note(payload: NoteExtractRequest) -> ExtractionResult:
+def extract_note(request: Request, payload: NoteExtractRequest) -> ExtractionResult:
+    _check_extract_rate_limit(request)
     try:
         return extract(payload)
     except LLMUnavailableError as exc:

@@ -22,6 +22,13 @@ def test_note_extract_request_defaults() -> None:
     assert USER_OWNER == "Me"
 
 
+def test_note_extract_request_rejects_text_over_limit() -> None:
+    with pytest.raises(ValidationError) as exc_info:
+        NoteExtractRequest(raw_text="x" * 8001)
+
+    assert exc_info.value.errors()[0]["loc"] == ("raw_text",)
+
+
 @pytest.mark.parametrize("raw_text", ["", "   ", "\n\t"])
 def test_note_extract_request_rejects_blank_text(raw_text: str) -> None:
     with pytest.raises(ValidationError):

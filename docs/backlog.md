@@ -210,8 +210,8 @@ Buffer: Wed 6 – Thu 7 Jan. Submit by Wed 6 Jan if possible. The deadline is Fr
 *As the project owner hosting a public URL,* I want sensible input length caps and simple rate limiting on `POST /api/extract`, *so that* my free-tier LLM API key isn't accidentally drained.
 
 **Acceptance Criteria:**
-- [ ] Rejects text over a set limit (e.g. 8,000 characters) with `400`.
-- [ ] A lightweight in-memory per-IP rate limit returns `429` with a friendly retry message.
+- [x] Rejects text over a set limit (e.g. 8,000 characters) with `400`.
+- [x] A lightweight in-memory per-IP rate limit returns `429` with a friendly retry message.
 
 ### US-14 · Lightweight `pytest` Suite
 
