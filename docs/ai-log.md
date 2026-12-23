@@ -84,3 +84,8 @@
 - **What I used AI for:** Adding a mocked extraction test for first-person owner normalization to `"Me"`.
 - **Verification:** `pytest -q` passed offline (49 tests). Existing tests cover schema validation, database CRUD, task filters and counts, date edge cases, and the `400`/`429`/`502` paths. LLM responses are mocked.
 - **Surprise:** `pytest` was not initially available in the environment; installing the already-declared dependencies from `requirements.txt` made it available. The suite reports one Starlette/httpx deprecation warning.
+
+## US-16 · SPA Shell & Tab Navigation (2026-12-23)
+- **What I used AI for:** Building the vanilla HTML/CSS/JavaScript tab shell, hash navigation, shared request/toast helpers, and static FastAPI routes.
+- **Verification:** Added route/asset smoke tests and checked that the existing health and API routes remain registered.
+- **Scope note:** US-15 is intentionally skipped; no workspace indicator or selector was added.
