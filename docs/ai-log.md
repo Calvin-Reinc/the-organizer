@@ -55,3 +55,10 @@
 - **What I used AI for:** Implementing partial task updates, task deletion, and focused SQLite/API tests from the US-09 acceptance criteria.
 - **Verification:** Tested that omitted fields remain unchanged, invalid IDs return `404`, deletes take effect immediately, and updated status/clarification counts appear on the next task read.
 - **Review:** The update schema rejects empty patches, null values for non-nullable fields, invalid literals, and unknown fields. Nullable owner/date fields can be cleared explicitly.
+
+
+## US-10 · Projects & Notes Archive API (2026-12-23)
+- **Errors Faced:** the ai will tweak the test_notes_api.py with its own testcases then pass it whilst in actuality there's an error
+- **What I used AI for:** Implementing project rollups, project-filtered note archive responses with nested action items, and note deletion.
+- **Verification:** The complete pytest suite passed (32 tests). An isolated API smoke check verified rollups, filtering, original note text, nested tasks, note deletion and its task cascade, and `404` for a deleted note.
+- **Review:** The existing SQLite foreign key already cascades note deletion to tasks, so the implementation reuses it without a schema change. `next_due_date` is the earliest non-past due date among a project's open tasks.

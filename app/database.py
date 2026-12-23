@@ -7,8 +7,12 @@ from typing import Generator, get_args
 from app.config import settings
 from app.schemas import (
     DEFAULT_PROJECT_NAME,
+    NoteArchiveItem,
+    NoteListResponse,
     NoteType,
     Priority,
+    ProjectListResponse,
+    ProjectSummary,
     SaveNoteRequest,
     SaveNoteResponse,
     TaskItem,
@@ -75,7 +79,6 @@ def get_connection(db_path: str | Path | None = None) -> sqlite3.Connection:
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
     return connection
-
 
 
 @contextmanager
@@ -261,6 +264,137 @@ def list_tasks(
     return TaskListResponse(tasks=tasks, summary=summary)
 
 
+def list_projects(db_path: str | Path | None = None) -> ProjectListResponse:
+    """Return projects with task, clarification, note, and due-date rollups."""
+    with get_db(db_path) as connection:
+        rows = connection.execute(
+            """
+            SELECT
+                p.id,
+                p.name,
+                (SELECT COUNT(*) FROM tasks t WHERE t.project_id = p.id)
+                    AS total_tasks,
+                (SELECT COUNT(*) FROM tasks t
+                 WHERE t.project_id = p.id AND t.status = 'done')
+                    AS done_tasks,
+                (SELECT COUNT(*) FROM tasks t
+                 WHERE t.project_id = p.id AND t.status = 'open')
+                    AS open_tasks,
+                (SELECT COUNT(*) FROM tasks t
+                 WHERE t.project_id = p.id
+                   AND (t.is_ambiguous = 1 OR t.owner IS NULL))
+                    AS needs_clarification_count,
+                (SELECT COUNT(*) FROM notes n WHERE n.project_id = p.id)
+                    AS note_count,
+                (SELECT MIN(t.due_date) FROM tasks t
+                 WHERE t.project_id = p.id
+                   AND t.status = 'open'
+                   AND t.due_date >= ?)
+                    AS next_due_date
+            FROM projects p
+            ORDER BY p.name COLLATE NOCASE ASC, p.id ASC
+            """,
+            (date.today().isoformat(),),
+        ).fetchall()
+
+    return ProjectListResponse(
+        projects=[ProjectSummary.model_validate(dict(row)) for row in rows]
+    )
+
+
+def list_notes(
+    *,
+    project_id: int | None = None,
+    db_path: str | Path | None = None,
+) -> NoteListResponse:
+    """Return saved notes with their original text and linked action items."""
+    where_sql = "WHERE n.project_id = ?" if project_id is not None else ""
+    parameters: tuple[object, ...] = (project_id,) if project_id is not None else ()
+
+    with get_db(db_path) as connection:
+        rows = connection.execute(
+            f"""
+            SELECT
+                n.id AS archive_note_id,
+                n.project_id,
+                p.name AS project_name,
+                n.title,
+                n.raw_text,
+                n.summary,
+                n.note_date,
+                n.note_type,
+                n.created_at AS note_created_at,
+                t.id,
+                t.task,
+                t.owner,
+                t.due_date,
+                t.raw_date_phrase,
+                t.priority,
+                t.is_ambiguous,
+                t.status,
+                t.source_quote,
+                t.project_id AS task_project_id,
+                p.name AS task_project_name,
+                t.note_id,
+                n.title AS note_title,
+                t.created_at,
+                t.updated_at
+            FROM notes n
+            JOIN projects p ON p.id = n.project_id
+            LEFT JOIN tasks t ON t.note_id = n.id
+            {where_sql}
+            ORDER BY n.note_date DESC, n.id DESC, t.id ASC
+            """,
+            parameters,
+        ).fetchall()
+
+    notes_by_id: dict[int, dict[str, object]] = {}
+    for row in rows:
+        note_id = row["archive_note_id"]
+        note = notes_by_id.setdefault(
+            note_id,
+            {
+                "id": note_id,
+                "project_id": row["project_id"],
+                "project_name": row["project_name"],
+                "title": row["title"],
+                "raw_text": row["raw_text"],
+                "summary": row["summary"],
+                "note_date": row["note_date"],
+                "note_type": row["note_type"],
+                "created_at": row["note_created_at"],
+                "action_items": [],
+            },
+        )
+        if row["id"] is not None:
+            task_data = {
+                "id": row["id"],
+                "task_id": row["id"],
+                "task": row["task"],
+                "owner": row["owner"],
+                "due_date": row["due_date"],
+                "raw_date_phrase": row["raw_date_phrase"],
+                "priority": row["priority"],
+                "is_ambiguous": bool(row["is_ambiguous"]),
+                "status": row["status"],
+                "source_quote": row["source_quote"],
+                "project_id": row["task_project_id"],
+                "project_name": row["task_project_name"],
+                "note_id": row["note_id"],
+                "note_title": row["note_title"],
+                "created_at": row["created_at"],
+                "updated_at": row["updated_at"],
+            }
+            note["action_items"].append(TaskItem.model_validate(task_data))
+
+    return NoteListResponse(
+        notes=[
+            NoteArchiveItem.model_validate(note)
+            for note in notes_by_id.values()
+        ]
+    )
+
+
 def _task_item_data(row: sqlite3.Row) -> dict[str, object]:
     return {
         "id": row["id"],
@@ -328,6 +462,13 @@ def delete_task(task_id: int, db_path: str | Path | None = None) -> bool:
     """Delete a task, returning whether a row was removed."""
     with get_db(db_path) as connection:
         cursor = connection.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
+    return cursor.rowcount > 0
+
+
+def delete_note(note_id: int, db_path: str | Path | None = None) -> bool:
+    """Delete a note, returning whether a row was removed."""
+    with get_db(db_path) as connection:
+        cursor = connection.execute("DELETE FROM notes WHERE id = ?", (note_id,))
     return cursor.rowcount > 0
 
 
