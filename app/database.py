@@ -1,4 +1,5 @@
 import sqlite3
+import json
 from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
@@ -7,6 +8,7 @@ from typing import Generator, get_args
 from app.config import settings
 from app.schemas import (
     DEFAULT_PROJECT_NAME,
+    DemoSeedResponse,
     NoteArchiveItem,
     NoteListResponse,
     NoteType,
@@ -99,6 +101,161 @@ def init_db(db_path: str | Path | None = None) -> None:
     """Create the database tables and indexes if they do not exist."""
     with get_db(db_path) as connection:
         connection.executescript(SCHEMA_SQL)
+
+
+def seed_demo_data(db_path: str | Path | None = None) -> DemoSeedResponse:
+    """Load the committed demo fixture once, adding only missing notes/tasks."""
+    init_db(db_path)
+    fixture_path = Path(__file__).resolve().parent.parent / "samples" / "seed.json"
+    fixture = json.loads(fixture_path.read_text(encoding="utf-8"))
+    note_payloads = [
+        SaveNoteRequest.model_validate(note)
+        for note in fixture["notes"]
+    ]
+
+    notes_created = 0
+    tasks_created = 0
+    with get_db(db_path) as connection:
+        for payload in note_payloads:
+            project_name = (payload.project_name or "").strip() or DEFAULT_PROJECT_NAME
+            connection.execute(
+                "INSERT INTO projects (name) VALUES (?) ON CONFLICT(name) DO NOTHING",
+                (project_name,),
+            )
+            project = connection.execute(
+                "SELECT id FROM projects WHERE name = ? COLLATE NOCASE",
+                (project_name,),
+            ).fetchone()
+            if project is None:
+                raise RuntimeError("Project was not available after fixture insert.")
+            project_id = project["id"]
+
+            note = connection.execute(
+                """
+                SELECT id FROM notes
+                WHERE project_id = ?
+                  AND title = ?
+                  AND raw_text = ?
+                  AND note_date = ?
+                  AND note_type = ?
+                """,
+                (
+                    project_id,
+                    payload.title,
+                    payload.raw_text,
+                    payload.note_date.isoformat(),
+                    payload.note_type,
+                ),
+            ).fetchone()
+
+            if note is None:
+                note_cursor = connection.execute(
+                    """
+                    INSERT INTO notes (
+                        project_id, title, raw_text, summary, note_date, note_type
+                    ) VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        project_id,
+                        payload.title,
+                        payload.raw_text,
+                        payload.summary,
+                        payload.note_date.isoformat(),
+                        payload.note_type,
+                    ),
+                )
+                note_id = note_cursor.lastrowid
+                notes_created += 1
+            else:
+                note_id = note["id"]
+                existing_summary = connection.execute(
+                    "SELECT summary FROM notes WHERE id = ?",
+                    (note_id,),
+                ).fetchone()
+                if existing_summary is not None and existing_summary["summary"] != payload.summary:
+                    connection.execute(
+                        "UPDATE notes SET summary = ? WHERE id = ?",
+                        (payload.summary, note_id),
+                    )
+
+            for item in payload.action_items:
+                due_date = item.due_date.isoformat() if item.due_date else None
+                existing_task = connection.execute(
+                    """
+                    SELECT id FROM tasks
+                    WHERE note_id = ?
+                      AND project_id = ?
+                      AND task = ?
+                      AND owner IS ?
+                      AND due_date IS ?
+                      AND raw_date_phrase IS ?
+                      AND priority = ?
+                      AND is_ambiguous = ?
+                      AND source_quote = ?
+                    """,
+                    (
+                        note_id,
+                        project_id,
+                        item.task,
+                        item.owner,
+                        due_date,
+                        item.raw_date_phrase,
+                        item.priority,
+                        int(item.is_ambiguous),
+                        item.source_quote,
+                    ),
+                ).fetchone()
+                if existing_task is not None:
+                    continue
+                connection.execute(
+                    """
+                    INSERT INTO tasks (
+                        note_id,
+                        project_id,
+                        task,
+                        owner,
+                        due_date,
+                        raw_date_phrase,
+                        priority,
+                        is_ambiguous,
+                        source_quote
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        note_id,
+                        project_id,
+                        item.task,
+                        item.owner,
+                        due_date,
+                        item.raw_date_phrase,
+                        item.priority,
+                        int(item.is_ambiguous),
+                        item.source_quote,
+                    ),
+                )
+                tasks_created += 1
+
+    with get_db(db_path) as connection:
+        note_count = connection.execute("SELECT COUNT(*) FROM notes").fetchone()[0]
+        task_count = connection.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
+
+    return DemoSeedResponse(
+        seeded=True,
+        notes_created=notes_created,
+        tasks_created=tasks_created,
+        note_count=note_count,
+        task_count=task_count,
+    )
+
+
+def auto_seed_demo_if_empty(db_path: str | Path | None = None) -> DemoSeedResponse | None:
+    """Seed the demo fixture only when the database has no notes."""
+    init_db(db_path)
+    with get_db(db_path) as connection:
+        note_count = connection.execute("SELECT COUNT(*) FROM notes").fetchone()[0]
+    if note_count != 0:
+        return None
+    return seed_demo_data(db_path)
 
 
 def create_note(

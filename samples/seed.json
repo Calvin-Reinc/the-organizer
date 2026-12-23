@@ -1,0 +1,160 @@
+{
+  "notes": [
+    {
+      "raw_text": "Fictional client meeting notes\nNote date: 2026-03-02\nProject: Spring launch refresh\n\n- Ari will send the client the revised landing-page copy by 2026-03-05.\n- Bea owns the new pricing-page mockup and will share it by 2026-03-09.\n- I'll check the mobile layout after Bea shares the mockup, by 2026-03-11.\n- The client will choose between the two headline options by 2026-03-06.\n- Maybe we should also rethink the newsletter signup flow; nobody volunteered to own it and we didn't set a date.",
+      "title": "Spring launch refresh meeting",
+      "project_name": "Spring launch refresh",
+      "note_date": "2026-03-02",
+      "note_type": "meeting",
+      "summary": "Align on the landing-page, pricing mockup, mobile layout and headline decision.",
+      "action_items": [
+        {
+          "task": "Send the revised landing-page copy",
+          "owner": "Ari",
+          "due_date": "2026-03-05",
+          "raw_date_phrase": "2026-03-05",
+          "priority": "high",
+          "is_ambiguous": false,
+          "source_quote": "Ari will send the client the revised landing-page copy by 2026-03-05."
+        },
+        {
+          "task": "Share the pricing-page mockup",
+          "owner": "Bea",
+          "due_date": "2026-03-09",
+          "raw_date_phrase": "2026-03-09",
+          "priority": "high",
+          "is_ambiguous": false,
+          "source_quote": "Bea owns the new pricing-page mockup and will share it by 2026-03-09."
+        },
+        {
+          "task": "Check the mobile layout",
+          "owner": "Me",
+          "due_date": "2026-03-11",
+          "raw_date_phrase": "2026-03-11",
+          "priority": "medium",
+          "is_ambiguous": false,
+          "source_quote": "I'll check the mobile layout after Bea shares the mockup, by 2026-03-11."
+        },
+        {
+          "task": "Choose between the two headline options",
+          "owner": "The client",
+          "due_date": "2026-03-06",
+          "raw_date_phrase": "2026-03-06",
+          "priority": "medium",
+          "is_ambiguous": false,
+          "source_quote": "The client will choose between the two headline options by 2026-03-06."
+        },
+        {
+          "task": "Rethink the newsletter signup flow",
+          "owner": null,
+          "due_date": null,
+          "raw_date_phrase": null,
+          "priority": "low",
+          "is_ambiguous": true,
+          "source_quote": "Maybe we should also rethink the newsletter signup flow"
+        }
+      ]
+    },
+    {
+      "raw_text": "Fictional voice-note transcript\nNote date: 2026-03-06\n\nOkay, um, quick update on the little shop refresh. I talked to Bea and, like, she said she'll get the product photos over next Thursday, so I can put them into the draft after that. I guess I'll send the draft to the client tomorrow, unless the photos are late, actually. Oh, and we should probably ask Ari to check the checkout wording, but I haven't asked yet, so that's not really assigned. Maybe we can do a second pass sometime after the demo, whenever that is.",
+      "title": "Little shop refresh voice note",
+      "project_name": "Little shop refresh",
+      "note_date": "2026-03-06",
+      "note_type": "voice_transcript",
+      "summary": "Prepare the shop refresh draft, wait for product photos and clarify two tentative follow-ups.",
+      "action_items": [
+        {
+          "task": "Send the product photos",
+          "owner": "Bea",
+          "due_date": "2026-03-12",
+          "raw_date_phrase": "next Thursday",
+          "priority": "high",
+          "is_ambiguous": false,
+          "source_quote": "she said she'll get the product photos over next Thursday"
+        },
+        {
+          "task": "Send the draft to the client",
+          "owner": "Me",
+          "due_date": "2026-03-07",
+          "raw_date_phrase": "tomorrow",
+          "priority": "medium",
+          "is_ambiguous": true,
+          "source_quote": "I'll send the draft to the client tomorrow, unless the photos are late"
+        },
+        {
+          "task": "Add the product photos to the draft",
+          "owner": "Me",
+          "due_date": null,
+          "raw_date_phrase": "after the photos arrive",
+          "priority": "medium",
+          "is_ambiguous": true,
+          "source_quote": "put them into the draft after that"
+        },
+        {
+          "task": "Ask Ari to check the checkout wording",
+          "owner": null,
+          "due_date": null,
+          "raw_date_phrase": null,
+          "priority": "low",
+          "is_ambiguous": true,
+          "source_quote": "we should probably ask Ari to check the checkout wording"
+        },
+        {
+          "task": "Do a second pass",
+          "owner": null,
+          "due_date": null,
+          "raw_date_phrase": "after the demo",
+          "priority": "low",
+          "is_ambiguous": true,
+          "source_quote": "Maybe we can do a second pass sometime after the demo"
+        }
+      ]
+    },
+    {
+      "raw_text": "Fictional project brain dump\n\nMaybe the portfolio needs a refresh? Could be a new homepage, or maybe just a few case studies. Someone should look at the old project screenshots and see what's usable.\n\nThere was also that idea about a short intro video, though I'm not sure it's in scope or whether anyone actually wants it. We might want to ask the team.\n\nPossibly update the contact page too. No owner picked, no dates discussed. The portfolio refresh itself is still just an idea, not a confirmed project.",
+      "title": "Portfolio refresh brain dump",
+      "project_name": "Portfolio",
+      "note_date": "2026-03-06",
+      "note_type": "brain_dump",
+      "summary": "Capture uncertain portfolio-refresh ideas without converting suggestions into confirmed assignments.",
+      "action_items": [
+        {
+          "task": "Choose the portfolio refresh scope",
+          "owner": null,
+          "due_date": null,
+          "raw_date_phrase": null,
+          "priority": "low",
+          "is_ambiguous": true,
+          "source_quote": "Could be a new homepage, or maybe just a few case studies"
+        },
+        {
+          "task": "Review the old project screenshots",
+          "owner": null,
+          "due_date": null,
+          "raw_date_phrase": null,
+          "priority": "low",
+          "is_ambiguous": true,
+          "source_quote": "Someone should look at the old project screenshots"
+        },
+        {
+          "task": "Assess whether to make a short intro video",
+          "owner": null,
+          "due_date": null,
+          "raw_date_phrase": null,
+          "priority": "low",
+          "is_ambiguous": true,
+          "source_quote": "I'm not sure it's in scope or whether anyone actually wants it"
+        },
+        {
+          "task": "Update the contact page",
+          "owner": null,
+          "due_date": null,
+          "raw_date_phrase": null,
+          "priority": "low",
+          "is_ambiguous": true,
+          "source_quote": "Possibly update the contact page too"
+        }
+      ]
+    }
+  ]
+}

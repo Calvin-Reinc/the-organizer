@@ -4,12 +4,14 @@ from typing import Literal
 from app.config import settings  # noqa: F401 - ensures env vars load on startup
 from app.database import (
     create_note,
+    auto_seed_demo_if_empty,
     delete_note,
     delete_task,
     get_tasks,
     init_db,
     list_notes,
     list_projects,
+    seed_demo_data,
     update_task,
 )
 from app.llm_client import (
@@ -24,6 +26,7 @@ from app.schemas import (
     ProjectListResponse,
     SaveNoteRequest,
     SaveNoteResponse,
+    DemoSeedResponse,
     TaskItem,
     TaskListResponse,
     TaskUpdateRequest,
@@ -33,6 +36,7 @@ from app.schemas import (
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    auto_seed_demo_if_empty()
     yield
 
 
@@ -61,6 +65,11 @@ def extract_note(payload: NoteExtractRequest) -> ExtractionResult:
 @app.post("/api/notes", response_model=SaveNoteResponse, status_code=201)
 def save_reviewed_note(payload: SaveNoteRequest) -> SaveNoteResponse:
     return create_note(payload)
+
+
+@app.post("/api/demo/seed", response_model=DemoSeedResponse)
+def seed_demo() -> DemoSeedResponse:
+    return seed_demo_data()
 
 
 @app.get("/api/projects", response_model=ProjectListResponse)
