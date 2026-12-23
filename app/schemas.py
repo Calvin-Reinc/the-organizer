@@ -124,3 +124,35 @@ class TaskSummary(StrictSchema):
 class TaskListResponse(StrictSchema):
     tasks: list[TaskItem]
     summary: TaskSummary
+
+
+class ProjectSummary(StrictSchema):
+    id: int
+    name: str
+    total_tasks: int
+    done_tasks: int
+    open_tasks: int
+    needs_clarification_count: int
+    note_count: int
+    next_due_date: date | None
+
+
+class ProjectListResponse(StrictSchema):
+    projects: list[ProjectSummary]
+
+
+class NoteArchiveItem(StrictSchema):
+    id: int
+    project_id: int
+    project_name: str
+    title: str
+    raw_text: str
+    summary: str
+    note_date: date
+    note_type: NoteType
+    created_at: str
+    action_items: list[TaskItem]
+
+
+class NoteListResponse(StrictSchema):
+    notes: list[NoteArchiveItem]

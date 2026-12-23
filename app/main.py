@@ -2,7 +2,16 @@ from fastapi import FastAPI, HTTPException, Query, Response
 from contextlib import asynccontextmanager
 from typing import Literal
 from app.config import settings  # noqa: F401 - ensures env vars load on startup
-from app.database import create_note, delete_task, get_tasks, init_db, update_task
+from app.database import (
+    create_note,
+    delete_note,
+    delete_task,
+    get_tasks,
+    init_db,
+    list_notes,
+    list_projects,
+    update_task,
+)
 from app.llm_client import (
     LLMResponseError,
     LLMUnavailableError,
@@ -10,7 +19,9 @@ from app.llm_client import (
 )
 from app.schemas import (
     ExtractionResult,
+    NoteListResponse,
     NoteExtractRequest,
+    ProjectListResponse,
     SaveNoteRequest,
     SaveNoteResponse,
     TaskItem,
@@ -50,6 +61,25 @@ def extract_note(payload: NoteExtractRequest) -> ExtractionResult:
 @app.post("/api/notes", response_model=SaveNoteResponse, status_code=201)
 def save_reviewed_note(payload: SaveNoteRequest) -> SaveNoteResponse:
     return create_note(payload)
+
+
+@app.get("/api/projects", response_model=ProjectListResponse)
+def get_project_list() -> ProjectListResponse:
+    return list_projects()
+
+
+@app.get("/api/notes", response_model=NoteListResponse)
+def get_note_list(
+    project_id: int | None = Query(default=None, ge=1),
+) -> NoteListResponse:
+    return list_notes(project_id=project_id)
+
+
+@app.delete("/api/notes/{note_id}", status_code=204)
+def remove_note(note_id: int) -> Response:
+    if not delete_note(note_id):
+        raise HTTPException(status_code=404, detail="Note not found")
+    return Response(status_code=204)
 
 
 @app.get("/api/tasks", response_model=TaskListResponse)
