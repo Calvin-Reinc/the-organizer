@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 USER_OWNER = "Me"
@@ -90,6 +90,26 @@ class TaskItem(StrictSchema):
     note_title: str
     created_at: str
     updated_at: str
+
+
+class TaskUpdateRequest(StrictSchema):
+    owner: str | None = None
+    due_date: date | None = None
+    priority: Priority | None = None
+    is_ambiguous: bool | None = None
+    status: TaskStatus | None = None
+
+    @model_validator(mode="after")
+    def update_must_include_a_field(self) -> "TaskUpdateRequest":
+        if not self.model_fields_set:
+            raise ValueError("at least one task field must be provided")
+        non_nullable_fields = {"priority", "is_ambiguous", "status"}
+        if any(
+            field in self.model_fields_set and getattr(self, field) is None
+            for field in non_nullable_fields
+        ):
+            raise ValueError("priority, is_ambiguous, and status cannot be null")
+        return self
 
 
 class TaskSummary(StrictSchema):

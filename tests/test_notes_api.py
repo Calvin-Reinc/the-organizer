@@ -128,3 +128,68 @@ def test_tasks_endpoint_filters_and_rejects_invalid_filters(
     assert body["tasks"][0]["source_quote"] == "Send the quote next week."
     assert body["tasks"][0]["raw_date_phrase"] == "next week"
     assert invalid_response.status_code == 422
+
+
+def test_patch_and_delete_task_endpoints(monkeypatch, tmp_path: Path) -> None:
+    db_path = tmp_path / "organiser.db"
+    monkeypatch.setattr(main_module, "init_db", lambda: database.init_db(db_path))
+    monkeypatch.setattr(
+        main_module,
+        "create_note",
+        lambda payload: database.create_note(payload, db_path),
+    )
+    monkeypatch.setattr(
+        main_module,
+        "get_tasks",
+        lambda **filters: database.list_tasks(db_path=db_path, **filters),
+    )
+    monkeypatch.setattr(
+        main_module,
+        "update_task",
+        lambda task_id, payload: database.update_task(task_id, payload, db_path),
+    )
+    monkeypatch.setattr(
+        main_module,
+        "delete_task",
+        lambda task_id: database.delete_task(task_id, db_path),
+    )
+
+    with TestClient(main_module.app) as client:
+        created = client.post(
+            "/api/notes",
+            json={
+                "raw_text": "Send the quote.",
+                "title": "Quote",
+                "summary": "Send a quote.",
+                "action_items": [
+                    {
+                        "task": "Send the quote",
+                        "is_ambiguous": True,
+                        "source_quote": "Send the quote.",
+                    }
+                ],
+            },
+        )
+        task_id = created.json()["task_ids"][0]
+        patched = client.patch(
+            f"/api/tasks/{task_id}",
+            json={"owner": "Me", "status": "done", "is_ambiguous": False},
+        )
+        listed = client.get("/api/tasks")
+        missing_patch = client.patch("/api/tasks/999", json={"status": "done"})
+        invalid_patch = client.patch(f"/api/tasks/{task_id}", json={})
+        deleted = client.delete(f"/api/tasks/{task_id}")
+        missing_delete = client.delete(f"/api/tasks/{task_id}")
+        listed_after_delete = client.get("/api/tasks")
+
+    assert patched.status_code == 200
+    assert patched.json()["task"] == "Send the quote"
+    assert patched.json()["owner"] == "Me"
+    assert patched.json()["status"] == "done"
+    assert listed.json()["summary"]["done"] == 1
+    assert listed.json()["summary"]["needs_clarification"] == 0
+    assert missing_patch.status_code == 404
+    assert invalid_patch.status_code == 422
+    assert deleted.status_code == 204
+    assert missing_delete.status_code == 404
+    assert listed_after_delete.json()["summary"]["total"] == 0

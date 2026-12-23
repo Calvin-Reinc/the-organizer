@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from app.database import create_note, get_db, init_db
-from app.schemas import SaveNoteRequest
+from app.database import create_note, delete_task, get_db, init_db, update_task
+from app.schemas import SaveNoteRequest, TaskUpdateRequest
 
 
 def _save_request(project_name: str | None = "Portfolio") -> SaveNoteRequest:
@@ -293,3 +293,63 @@ def test_list_tasks_filters_and_returns_consistent_summary(tmp_path: Path) -> No
 
     no_date = list_tasks(due_state="no_date", db_path=db_path)
     assert [task.task for task in no_date.tasks] == ["Review scope"]
+
+
+def test_update_task_preserves_unset_fields_and_delete_updates_next_read(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "organiser.db"
+    init_db(db_path)
+    saved = create_note(_save_request(), db_path)
+    task_id = saved.task_ids[0]
+
+    updated = update_task(
+        task_id,
+        TaskUpdateRequest(
+            owner="Me",
+            due_date="2026-12-31",
+            priority="high",
+            is_ambiguous=False,
+            status="done",
+        ),
+        db_path,
+    )
+
+    assert updated is not None
+    assert updated.task == "Review the portfolio screenshots"
+    assert updated.owner == "Me"
+    assert updated.due_date == date(2026, 12, 31)
+    assert updated.raw_date_phrase == "next week"
+    assert updated.priority == "high"
+    assert updated.is_ambiguous is False
+    assert updated.status == "done"
+
+    from app.database import list_tasks
+
+    listed = list_tasks(db_path=db_path)
+    assert listed.summary.total == 1
+    assert listed.summary.done == 1
+    assert listed.summary.open == 0
+
+    cleared = update_task(
+        task_id,
+        TaskUpdateRequest(owner=None, due_date=None),
+        db_path,
+    )
+    assert cleared is not None
+    assert cleared.owner is None
+    assert cleared.due_date is None
+    assert list_tasks(db_path=db_path).summary.needs_clarification == 1
+
+    assert delete_task(task_id, db_path) is True
+    assert delete_task(task_id, db_path) is False
+    listed_after_delete = list_tasks(db_path=db_path)
+    assert listed_after_delete.tasks == []
+    assert listed_after_delete.summary.total == 0
+
+
+def test_update_task_returns_none_for_missing_id(tmp_path: Path) -> None:
+    db_path = tmp_path / "organiser.db"
+    init_db(db_path)
+
+    assert update_task(999, TaskUpdateRequest(status="done"), db_path) is None

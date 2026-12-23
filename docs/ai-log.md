@@ -48,3 +48,10 @@
 
 - **What I used AI for:** Implementing the task list endpoint, fixed filter meanings, and consistent progress counts from the US-08 acceptance criteria.
 - **Verification:** Ran the focused database/API tests and the complete pytest suite; all 29 tests passed, including task filter and summary coverage.
+
+
+## US-09 · Update & Delete Tasks (2026-12-23)
+
+- **What I used AI for:** Implementing partial task updates, task deletion, and focused SQLite/API tests from the US-09 acceptance criteria.
+- **Verification:** Tested that omitted fields remain unchanged, invalid IDs return `404`, deletes take effect immediately, and updated status/clarification counts appear on the next task read.
+- **Review:** The update schema rejects empty patches, null values for non-nullable fields, invalid literals, and unknown fields. Nullable owner/date fields can be cleared explicitly.
