@@ -397,16 +397,17 @@
           tabindex="0"
           hidden
         >
-          <div class="empty-card">
-            <p class="card-kicker">NOTES</p>
-            <h2>Your saved notes will be easy to find.</h2>
-            <p>
-              The notes archive is not connected yet, so no saved notes are
-              displayed here.
-            </p>
-            <button class="action-button" type="button" data-switch-tab="capture">
-              View Capture
-            </button>
+          <div class="notes-view">
+            <div id="notes-status" class="notes-status" role="status" hidden></div>
+            <div id="notes-list" class="notes-list"></div>
+            <div id="notes-empty-state" class="notes-empty-state" hidden>
+              <p class="card-kicker">NOTES</p>
+              <h2>No saved notes yet</h2>
+              <p>Capture a note to start building your archive.</p>
+              <button class="action-button" type="button" data-switch-tab="capture">
+                Go to Capture
+              </button>
+            </div>
           </div>
         </section>
       </main>

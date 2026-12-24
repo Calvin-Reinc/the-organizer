@@ -70,6 +70,9 @@
   const projectNoteCount = document.getElementById("project-note-count");
   const projectLinkedTasks = document.getElementById("project-linked-tasks");
   const projectNoteSummaries = document.getElementById("project-note-summaries");
+  const notesStatus = document.getElementById("notes-status");
+  const notesList = document.getElementById("notes-list");
+  const notesEmptyState = document.getElementById("notes-empty-state");
   let existingProjectNamesPromise = null;
   let currentDraft = null;
   let taskRowElements = new Map();
@@ -90,6 +93,10 @@
   let projectListRequestNumber = 0;
   let projectDetailRequestNumber = 0;
   let hasLoadedProjectList = false;
+  let savedNotes = [];
+  const expandedNoteIds = new Set();
+  const deletingNoteIds = new Set();
+  let notesRequestNumber = 0;
 
   if (
     tabButtons.length !== tabNames.length ||
@@ -148,6 +155,9 @@
       projectNoteCount,
       projectLinkedTasks,
       projectNoteSummaries,
+      notesStatus,
+      notesList,
+      notesEmptyState,
     ].some((element) => !element)
   ) {
     throw new Error("The organiser shell is missing required elements.");
@@ -1255,6 +1265,247 @@
     switchTab("tasks");
   }
 
+  function sortNotesByDate(notes) {
+    return [...notes].sort((left, right) => {
+      const dateOrder = right.note_date.localeCompare(left.note_date);
+      return dateOrder || right.id - left.id;
+    });
+  }
+
+  function createNoteTask(task) {
+    const row = document.createElement("article");
+    const status = document.createElement("input");
+    const content = document.createElement("div");
+    const title = document.createElement("p");
+    const metadata = document.createElement("div");
+    const isDone = task.status === "done";
+
+    row.className = `note-task-row${isDone ? " note-task-row--done" : ""}`;
+    status.type = "checkbox";
+    status.checked = isDone;
+    status.disabled = true;
+    status.setAttribute("aria-label", isDone ? "Done" : "Open");
+    content.className = "note-task-content";
+    title.className = "note-task-title";
+    title.textContent = task.task;
+    metadata.className = "note-task-metadata";
+    metadata.append(
+      createTaskBadge(
+        task.owner === null ? "Unassigned" : task.owner,
+        task.owner === null ? "task-badge--amber" : "",
+      ),
+      createTaskBadge(task.due_date ?? "No due date"),
+      createTaskBadge(
+        task.priority,
+        `task-badge--priority task-badge--${task.priority}`,
+      ),
+    );
+    if (task.is_ambiguous === true || task.owner === null) {
+      metadata.append(createTaskBadge("Needs clarification", "task-badge--amber"));
+    }
+    content.append(title, metadata);
+    row.append(status, content);
+    return row;
+  }
+
+  function createNoteCard(note) {
+    const card = document.createElement("article");
+    const toggle = document.createElement("button");
+    const heading = document.createElement("span");
+    const title = document.createElement("span");
+    const projectBadge = document.createElement("span");
+    const metadata = document.createElement("span");
+    const noteDate = document.createElement("time");
+    const noteType = document.createElement("span");
+    const taskRatio = document.createElement("span");
+    const summary = document.createElement("span");
+    const expandIcon = document.createElement("span");
+    const detail = document.createElement("div");
+    const tasksHeading = document.createElement("h4");
+    const taskList = document.createElement("div");
+    const rawHeading = document.createElement("h4");
+    const rawText = document.createElement("pre");
+    const actions = document.createElement("div");
+    const deleteButton = document.createElement("button");
+    const linkedTasks = Array.isArray(note.action_items) ? note.action_items : [];
+    const doneTasks = linkedTasks.filter((task) => task.status === "done").length;
+    const isExpanded = expandedNoteIds.has(note.id);
+
+    card.className = "note-card";
+    toggle.className = "note-summary-toggle";
+    toggle.type = "button";
+    toggle.setAttribute("aria-controls", `note-detail-${note.id}`);
+    toggle.setAttribute("aria-expanded", String(isExpanded));
+    toggle.setAttribute(
+      "aria-label",
+      `${isExpanded ? "Collapse" : "Expand"} note: ${note.title}`,
+    );
+
+    heading.className = "note-card-heading";
+    title.className = "note-card-title";
+    title.textContent = note.title;
+    projectBadge.className = "note-project-badge";
+    projectBadge.textContent = note.project_name;
+    heading.append(title, projectBadge);
+
+    metadata.className = "note-card-metadata";
+    noteDate.className = "note-date";
+    noteDate.textContent = note.note_date;
+    noteDate.dateTime = note.note_date;
+    noteType.className = "note-type-badge";
+    noteType.textContent = String(note.note_type).replaceAll("_", " ");
+    taskRatio.className = "note-task-ratio";
+    taskRatio.textContent =
+      linkedTasks.length === 0
+        ? "0 tasks"
+        : `${doneTasks}/${linkedTasks.length} done`;
+    metadata.append(noteDate, noteType, taskRatio);
+
+    summary.className = "note-card-summary";
+    summary.textContent = note.summary;
+    expandIcon.className = "note-expand-icon";
+    expandIcon.setAttribute("aria-hidden", "true");
+    expandIcon.textContent = isExpanded ? "−" : "+";
+    toggle.append(heading, metadata, summary, expandIcon);
+
+    detail.className = "note-detail";
+    detail.id = `note-detail-${note.id}`;
+    detail.hidden = !isExpanded;
+    tasksHeading.className = "note-detail-heading";
+    tasksHeading.id = `note-tasks-heading-${note.id}`;
+    tasksHeading.textContent = "Linked tasks";
+    taskList.className = "note-task-list";
+    if (linkedTasks.length === 0) {
+      const emptyTasks = document.createElement("p");
+      emptyTasks.className = "note-detail-empty";
+      emptyTasks.textContent = "This note has no linked tasks.";
+      taskList.append(emptyTasks);
+    } else {
+      for (const task of linkedTasks) {
+        taskList.append(createNoteTask(task));
+      }
+    }
+
+    rawHeading.className = "note-detail-heading";
+    rawHeading.textContent = "Original note";
+    rawText.className = "note-raw-text";
+    rawText.textContent = note.raw_text;
+    actions.className = "note-detail-actions";
+    deleteButton.className = "note-delete-button";
+    deleteButton.type = "button";
+    deleteButton.textContent = "Delete note";
+    deleteButton.addEventListener("click", () => {
+      deleteNote(note, deleteButton);
+    });
+    actions.append(deleteButton);
+    detail.append(
+      tasksHeading,
+      taskList,
+      rawHeading,
+      rawText,
+      actions,
+    );
+
+    toggle.addEventListener("click", () => {
+      const shouldExpand = !expandedNoteIds.has(note.id);
+      if (shouldExpand) {
+        expandedNoteIds.add(note.id);
+      } else {
+        expandedNoteIds.delete(note.id);
+      }
+      toggle.setAttribute("aria-expanded", String(shouldExpand));
+      toggle.setAttribute(
+        "aria-label",
+        `${shouldExpand ? "Collapse" : "Expand"} note: ${note.title}`,
+      );
+      expandIcon.textContent = shouldExpand ? "−" : "+";
+      detail.hidden = !shouldExpand;
+    });
+
+    card.append(toggle, detail);
+    return card;
+  }
+
+  function renderNotes() {
+    notesList.replaceChildren();
+    notesEmptyState.hidden = savedNotes.length > 0;
+    for (const note of savedNotes) {
+      notesList.append(createNoteCard(note));
+    }
+  }
+
+  async function loadNotes() {
+    const requestNumber = ++notesRequestNumber;
+    notesStatus.textContent = "Loading saved notes…";
+    notesStatus.hidden = false;
+    try {
+      const response = await apiFetch("/api/notes");
+      if (!Array.isArray(response?.notes)) {
+        throw new Error("The organiser returned an invalid notes response.");
+      }
+      if (requestNumber !== notesRequestNumber) {
+        return;
+      }
+      savedNotes = sortNotesByDate(response.notes);
+      const savedNoteIds = new Set(savedNotes.map((note) => note.id));
+      for (const noteId of expandedNoteIds) {
+        if (!savedNoteIds.has(noteId)) {
+          expandedNoteIds.delete(noteId);
+        }
+      }
+      renderNotes();
+    } catch (error) {
+      if (requestNumber === notesRequestNumber) {
+        showToast(
+          `Could not load notes: ${error instanceof Error ? error.message : String(error)}`,
+          "error",
+        );
+      }
+    } finally {
+      if (requestNumber === notesRequestNumber) {
+        notesStatus.hidden = true;
+      }
+    }
+  }
+
+  async function deleteNote(note, deleteButton) {
+    if (deletingNoteIds.has(note.id)) {
+      return;
+    }
+    const linkedTaskCount = Array.isArray(note.action_items)
+      ? note.action_items.length
+      : 0;
+    const taskLabel = linkedTaskCount === 1 ? "task" : "tasks";
+    if (
+      !window.confirm(
+        `Delete this note? This will also delete its ${linkedTaskCount} linked ${taskLabel}.`,
+      )
+    ) {
+      return;
+    }
+
+    deletingNoteIds.add(note.id);
+    deleteButton.disabled = true;
+    try {
+      await apiFetch(`/api/notes/${note.id}`, { method: "DELETE" });
+      deletingNoteIds.delete(note.id);
+      expandedNoteIds.delete(note.id);
+      savedNotes = savedNotes.filter((savedNote) => savedNote.id !== note.id);
+      renderNotes();
+      showToast("Note and linked tasks deleted.", "success");
+      await loadNotes();
+    } catch (error) {
+      deletingNoteIds.delete(note.id);
+      if (deleteButton.isConnected) {
+        deleteButton.disabled = false;
+      }
+      showToast(
+        `Could not delete note: ${error instanceof Error ? error.message : String(error)}`,
+        "error",
+      );
+    }
+  }
+
   async function extractNote(event) {
     event.preventDefault();
     if (isExtracting) {
@@ -1524,6 +1775,7 @@
   });
   registerTabOpenHook("tasks", loadTasksAndProjects);
   registerTabOpenHook("projects", loadProjects);
+  registerTabOpenHook("notes", loadNotes);
 
   syncTabFromHash();
 })();
