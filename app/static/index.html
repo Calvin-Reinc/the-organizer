@@ -332,16 +332,60 @@
           tabindex="0"
           hidden
         >
-          <div class="empty-card">
-            <p class="card-kicker">PROJECTS</p>
-            <h2>Keep your work grouped by project.</h2>
-            <p>
-              Project summaries will appear here when the projects view is
-              connected. This page does not create or edit projects yet.
-            </p>
-            <button class="action-button" type="button" data-switch-tab="capture">
-              View Capture
-            </button>
+          <div class="projects-view">
+            <div id="projects-status" class="projects-status" role="status" hidden></div>
+            <div id="projects-grid" class="projects-grid" aria-label="Projects" aria-busy="false"></div>
+            <div id="projects-empty-state" class="projects-empty-state" hidden>
+              <p class="card-kicker">PROJECTS</p>
+              <h2>No projects yet</h2>
+              <p>Capture a note to create your first project.</p>
+              <button class="action-button" type="button" data-switch-tab="capture">
+                Go to Capture
+              </button>
+            </div>
+            <section
+              id="project-detail-panel"
+              class="project-detail-panel"
+              aria-labelledby="project-detail-heading"
+              hidden
+            >
+              <header class="project-detail-header">
+                <h2 id="project-detail-heading"></h2>
+                <div class="project-detail-actions">
+                  <button
+                    id="project-open-tasks"
+                    class="secondary-button"
+                    type="button"
+                  >Open in Tasks →</button>
+                  <button
+                    id="project-close-detail"
+                    class="project-close-button"
+                    type="button"
+                    aria-label="Close project details"
+                  >×</button>
+                </div>
+              </header>
+              <p id="project-detail-loading" class="project-detail-message" role="status" hidden>
+                Loading project details…
+              </p>
+              <p id="project-detail-error" class="project-detail-message project-detail-message--error" role="alert" hidden></p>
+              <div id="project-detail-sections" class="project-detail-sections" hidden>
+                <section class="project-detail-section" aria-labelledby="linked-tasks-heading">
+                  <div class="project-detail-section-heading">
+                    <h3 id="linked-tasks-heading">Linked Tasks</h3>
+                    <span id="linked-task-count"></span>
+                  </div>
+                  <div id="project-linked-tasks" class="project-linked-tasks"></div>
+                </section>
+                <section class="project-detail-section" aria-labelledby="past-notes-heading">
+                  <div class="project-detail-section-heading">
+                    <h3 id="past-notes-heading">Past Note Summaries</h3>
+                    <span id="project-note-count"></span>
+                  </div>
+                  <div id="project-note-summaries" class="project-note-summaries"></div>
+                </section>
+              </div>
+            </section>
           </div>
         </section>
 
