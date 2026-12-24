@@ -56,6 +56,20 @@
   const taskFilterButtons = Array.from(
     document.querySelectorAll("[data-task-filter]"),
   );
+  const projectsStatus = document.getElementById("projects-status");
+  const projectsGrid = document.getElementById("projects-grid");
+  const projectsEmptyState = document.getElementById("projects-empty-state");
+  const projectDetailPanel = document.getElementById("project-detail-panel");
+  const projectDetailHeading = document.getElementById("project-detail-heading");
+  const projectOpenTasksButton = document.getElementById("project-open-tasks");
+  const projectCloseDetailButton = document.getElementById("project-close-detail");
+  const projectDetailLoading = document.getElementById("project-detail-loading");
+  const projectDetailError = document.getElementById("project-detail-error");
+  const projectDetailSections = document.getElementById("project-detail-sections");
+  const linkedTaskCount = document.getElementById("linked-task-count");
+  const projectNoteCount = document.getElementById("project-note-count");
+  const projectLinkedTasks = document.getElementById("project-linked-tasks");
+  const projectNoteSummaries = document.getElementById("project-note-summaries");
   let existingProjectNamesPromise = null;
   let currentDraft = null;
   let taskRowElements = new Map();
@@ -70,6 +84,12 @@
   let expandedQuoteTaskId = null;
   let savingTaskId = null;
   let taskRequestNumber = 0;
+  let projectSummaries = [];
+  let projectCardButtons = new Map();
+  let activeProjectId = null;
+  let projectListRequestNumber = 0;
+  let projectDetailRequestNumber = 0;
+  let hasLoadedProjectList = false;
 
   if (
     tabButtons.length !== tabNames.length ||
@@ -114,6 +134,20 @@
       tasksEmptyDescription,
       tasksEmptyAction,
       tasksList,
+      projectsStatus,
+      projectsGrid,
+      projectsEmptyState,
+      projectDetailPanel,
+      projectDetailHeading,
+      projectOpenTasksButton,
+      projectCloseDetailButton,
+      projectDetailLoading,
+      projectDetailError,
+      projectDetailSections,
+      linkedTaskCount,
+      projectNoteCount,
+      projectLinkedTasks,
+      projectNoteSummaries,
     ].some((element) => !element)
   ) {
     throw new Error("The organiser shell is missing required elements.");
@@ -890,6 +924,337 @@
     }
   }
 
+  function sortProjectSummaries(items) {
+    return [...items].sort((left, right) => {
+      const leftIsGeneral = left.name === "General / Unassigned";
+      const rightIsGeneral = right.name === "General / Unassigned";
+      if (leftIsGeneral !== rightIsGeneral) {
+        return leftIsGeneral ? 1 : -1;
+      }
+      if (!leftIsGeneral && left.next_due_date !== right.next_due_date) {
+        if (!left.next_due_date) {
+          return 1;
+        }
+        if (!right.next_due_date) {
+          return -1;
+        }
+        return left.next_due_date.localeCompare(right.next_due_date);
+      }
+      return left.name.localeCompare(right.name, undefined, {
+        sensitivity: "base",
+      });
+    });
+  }
+
+  function updateProjectCardStates() {
+    for (const [projectId, button] of projectCardButtons) {
+      const isOpen = projectId === activeProjectId;
+      button.setAttribute("aria-pressed", String(isOpen));
+      button.setAttribute("aria-expanded", String(isOpen));
+    }
+  }
+
+  function createProjectCard(project) {
+    const button = document.createElement("button");
+    const heading = document.createElement("span");
+    const progressLabel = document.createElement("span");
+    const progress = document.createElement("span");
+    const progressFill = document.createElement("span");
+    const metrics = document.createElement("span");
+    const dueDate = document.createElement("span");
+    const percentage =
+      project.total_tasks === 0
+        ? 0
+        : Math.round((project.done_tasks / project.total_tasks) * 100);
+    const isOverdue =
+      project.open_tasks > 0 &&
+      project.next_due_date !== null &&
+      project.next_due_date < getLocalDateString();
+
+    button.type = "button";
+    button.className = "project-card";
+    button.setAttribute("aria-controls", "project-detail-panel");
+    button.dataset.projectId = String(project.id);
+    button.addEventListener("click", () => {
+      if (activeProjectId === project.id) {
+        closeProjectDetail();
+      } else {
+        loadProjectDetails(project, { scrollIntoView: true });
+      }
+    });
+
+    heading.className = "project-card-name";
+    heading.textContent = project.name;
+    progressLabel.className = "project-card-progress-label";
+    progressLabel.textContent =
+      `${project.done_tasks} / ${project.total_tasks} done · ${percentage}%`;
+    progress.className = "project-card-progress";
+    progress.setAttribute("role", "progressbar");
+    progress.setAttribute("aria-label", `${project.name} completion`);
+    progress.setAttribute("aria-valuemin", "0");
+    progress.setAttribute("aria-valuemax", String(project.total_tasks));
+    progress.setAttribute("aria-valuenow", String(project.done_tasks));
+    progressFill.className = "project-card-progress-fill";
+    progressFill.style.width = `${percentage}%`;
+    progress.append(progressFill);
+
+    metrics.className = "project-card-metrics";
+    metrics.append(
+      createProjectMetric("Open", project.open_tasks),
+      createProjectMetric(
+        "Unclear",
+        project.needs_clarification_count,
+        project.needs_clarification_count > 0 ? "project-metric--unclear" : "",
+      ),
+      createProjectMetric("Notes", project.note_count),
+    );
+
+    dueDate.className = `project-card-due${isOverdue ? " project-card-due--overdue" : ""}`;
+    dueDate.textContent = project.next_due_date ?? "No due date";
+    button.append(heading, progressLabel, progress, metrics, dueDate);
+    return button;
+  }
+
+  function createProjectMetric(labelText, count, className = "") {
+    const metric = document.createElement("span");
+    const value = document.createElement("strong");
+    const label = document.createElement("span");
+    metric.className = `project-metric ${className}`.trim();
+    value.textContent = String(count);
+    label.textContent = labelText;
+    metric.append(value, label);
+    return metric;
+  }
+
+  function renderProjectCards() {
+    projectCardButtons = new Map();
+    projectsGrid.replaceChildren();
+    for (const project of sortProjectSummaries(projectSummaries)) {
+      const button = createProjectCard(project);
+      button.setAttribute("aria-pressed", String(project.id === activeProjectId));
+      button.setAttribute("aria-expanded", String(project.id === activeProjectId));
+      projectCardButtons.set(project.id, button);
+      projectsGrid.append(button);
+    }
+  }
+
+  function closeProjectDetail() {
+    activeProjectId = null;
+    projectDetailRequestNumber += 1;
+    projectDetailPanel.hidden = true;
+    updateProjectCardStates();
+  }
+
+  function createProjectTask(task) {
+    const row = document.createElement("article");
+    const status = document.createElement("input");
+    const content = document.createElement("div");
+    const title = document.createElement("p");
+    const metadata = document.createElement("div");
+    const isDone = task.status === "done";
+
+    row.className = `project-task-row${isDone ? " project-task-row--done" : ""}`;
+    status.type = "checkbox";
+    status.checked = isDone;
+    status.disabled = true;
+    status.setAttribute("aria-label", isDone ? "Done" : "Open");
+    content.className = "project-task-content";
+    title.className = "project-task-title";
+    title.textContent = task.task;
+    metadata.className = "project-task-metadata";
+    metadata.append(
+      createTaskBadge(
+        task.owner === null ? "Unassigned" : task.owner,
+        task.owner === null ? "task-badge--amber" : "",
+      ),
+      createTaskBadge(task.due_date ?? "No due date"),
+      createTaskBadge(
+        task.priority,
+        `task-badge--priority task-badge--${task.priority}`,
+      ),
+    );
+    if (task.is_ambiguous === true || task.owner === null) {
+      metadata.append(createTaskBadge("Needs clarification", "task-badge--amber"));
+    }
+    content.append(title, metadata);
+    row.append(status, content);
+    return row;
+  }
+
+  function createProjectNote(note) {
+    const article = document.createElement("article");
+    const heading = document.createElement("div");
+    const title = document.createElement("h4");
+    const noteType = document.createElement("span");
+    const metadata = document.createElement("div");
+    const noteDate = document.createElement("time");
+    const summary = document.createElement("p");
+    const nestedTasks = Array.isArray(note.action_items) ? note.action_items : [];
+
+    article.className = "project-note-card";
+    heading.className = "project-note-heading";
+    title.textContent = note.title;
+    noteType.className = "project-note-type";
+    noteType.textContent = String(note.note_type).replaceAll("_", " ");
+    heading.append(title, noteType);
+
+    metadata.className = "project-note-metadata";
+    noteDate.textContent = note.note_date;
+    noteDate.dateTime = note.note_date;
+    metadata.append(noteDate);
+    if (nestedTasks.length > 0) {
+      const doneTasks = nestedTasks.filter((task) => task.status === "done").length;
+      const ratio = document.createElement("span");
+      ratio.textContent = `${doneTasks}/${nestedTasks.length} done`;
+      metadata.append(ratio);
+    }
+
+    summary.className = "project-note-summary";
+    summary.textContent = note.summary;
+    article.append(heading, metadata, summary);
+    return article;
+  }
+
+  function renderProjectDetails(taskResponse, noteResponse) {
+    if (!Array.isArray(taskResponse?.tasks) || !Array.isArray(noteResponse?.notes)) {
+      throw new Error("The organiser returned incomplete project details.");
+    }
+
+    projectLinkedTasks.replaceChildren();
+    projectNoteSummaries.replaceChildren();
+    linkedTaskCount.textContent = String(taskResponse.tasks.length);
+    projectNoteCount.textContent = String(noteResponse.notes.length);
+    if (taskResponse.tasks.length === 0) {
+      const emptyTasks = document.createElement("p");
+      emptyTasks.className = "project-detail-empty";
+      emptyTasks.textContent = "No tasks are linked to this project.";
+      projectLinkedTasks.append(emptyTasks);
+    } else {
+      for (const task of taskResponse.tasks) {
+        projectLinkedTasks.append(createProjectTask(task));
+      }
+    }
+    if (noteResponse.notes.length === 0) {
+      const emptyNotes = document.createElement("p");
+      emptyNotes.className = "project-detail-empty";
+      emptyNotes.textContent = "No saved notes are linked to this project.";
+      projectNoteSummaries.append(emptyNotes);
+    } else {
+      for (const note of noteResponse.notes) {
+        projectNoteSummaries.append(createProjectNote(note));
+      }
+    }
+  }
+
+  async function loadProjectDetails(project, { scrollIntoView = false } = {}) {
+    activeProjectId = project.id;
+    updateProjectCardStates();
+    projectDetailHeading.textContent = project.name;
+    projectDetailPanel.hidden = false;
+    projectDetailLoading.textContent = "Loading project details…";
+    projectDetailLoading.hidden = false;
+    projectDetailError.hidden = true;
+    projectDetailSections.hidden = true;
+    const requestNumber = ++projectDetailRequestNumber;
+
+    if (
+      scrollIntoView &&
+      window.matchMedia("(max-width: 600px)").matches
+    ) {
+      const reducedMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
+      projectDetailPanel.scrollIntoView({
+        behavior: reducedMotion ? "auto" : "smooth",
+        block: "start",
+      });
+    }
+
+    const query = new URLSearchParams({ project_id: String(project.id) });
+    try {
+      const [taskResponse, noteResponse] = await Promise.all([
+        apiFetch(`/api/tasks?${query}`),
+        apiFetch(`/api/notes?${query}`),
+      ]);
+      if (
+        requestNumber !== projectDetailRequestNumber ||
+        activeProjectId !== project.id
+      ) {
+        return;
+      }
+      renderProjectDetails(taskResponse, noteResponse);
+      projectDetailLoading.hidden = true;
+      projectDetailSections.hidden = false;
+    } catch (error) {
+      if (
+        requestNumber === projectDetailRequestNumber &&
+        activeProjectId === project.id
+      ) {
+        projectDetailLoading.hidden = true;
+        projectDetailError.textContent =
+          `Could not load project details: ${error instanceof Error ? error.message : String(error)}`;
+        projectDetailError.hidden = false;
+      }
+    }
+  }
+
+  async function loadProjects() {
+    const requestNumber = ++projectListRequestNumber;
+    projectsGrid.setAttribute("aria-busy", "true");
+    if (!hasLoadedProjectList) {
+      projectsStatus.textContent = "Loading projects…";
+      projectsStatus.hidden = false;
+      projectsEmptyState.hidden = true;
+    }
+    try {
+      const response = await apiFetch("/api/projects");
+      if (!Array.isArray(response?.projects)) {
+        throw new Error("The organiser returned an invalid projects response.");
+      }
+      if (requestNumber !== projectListRequestNumber) {
+        return;
+      }
+      hasLoadedProjectList = true;
+      projectSummaries = response.projects;
+      projectsStatus.hidden = true;
+      renderProjectCards();
+      projectsEmptyState.hidden = projectSummaries.length > 0;
+
+      if (activeProjectId !== null) {
+        const activeProject = projectSummaries.find(
+          (project) => project.id === activeProjectId,
+        );
+        if (activeProject) {
+          await loadProjectDetails(activeProject);
+        } else {
+          closeProjectDetail();
+        }
+      }
+    } catch (error) {
+      if (requestNumber === projectListRequestNumber) {
+        projectsEmptyState.hidden = true;
+        projectsStatus.textContent =
+          `Could not load projects: ${error instanceof Error ? error.message : String(error)}`;
+        projectsStatus.hidden = false;
+      }
+    } finally {
+      if (requestNumber === projectListRequestNumber) {
+        projectsGrid.setAttribute("aria-busy", "false");
+      }
+    }
+  }
+
+  function openTasksForProject(projectId) {
+    selectedProjectId = String(projectId);
+    currentTaskFilter = "all";
+    tasksProjectFilter.value = selectedProjectId;
+    updateTaskFilterState();
+    if (taskSummary) {
+      renderTasks();
+    }
+    switchTab("tasks");
+  }
+
   async function extractNote(event) {
     event.preventDefault();
     if (isExtracting) {
@@ -1151,7 +1516,14 @@
     tasksProjectFilter.value = "";
     renderTasks();
   });
+  projectCloseDetailButton.addEventListener("click", closeProjectDetail);
+  projectOpenTasksButton.addEventListener("click", () => {
+    if (activeProjectId !== null) {
+      openTasksForProject(activeProjectId);
+    }
+  });
   registerTabOpenHook("tasks", loadTasksAndProjects);
+  registerTabOpenHook("projects", loadProjects);
 
   syncTabFromHash();
 })();
