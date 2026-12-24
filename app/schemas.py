@@ -107,12 +107,13 @@ class TaskUpdateRequest(StrictSchema):
     priority: Priority | None = None
     is_ambiguous: bool | None = None
     status: TaskStatus | None = None
+    project_id: int | None = Field(default=None, ge=1)
 
     @model_validator(mode="after")
     def update_must_include_a_field(self) -> "TaskUpdateRequest":
         if not self.model_fields_set:
             raise ValueError("at least one task field must be provided")
-        non_nullable_fields = {"priority", "is_ambiguous", "status"}
+        non_nullable_fields = {"priority", "is_ambiguous", "status", "project_id"}
         if any(
             field in self.model_fields_set and getattr(self, field) is None
             for field in non_nullable_fields

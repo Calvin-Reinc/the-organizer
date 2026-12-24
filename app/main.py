@@ -198,6 +198,10 @@ def get_task_list(
 
 @app.patch("/api/tasks/{task_id}", response_model=TaskItem)
 def patch_task(task_id: int, payload: TaskUpdateRequest) -> TaskItem:
+    if payload.project_id is not None and not any(
+        project.id == payload.project_id for project in list_projects().projects
+    ):
+        raise HTTPException(status_code=404, detail="Project not found")
     task = update_task(task_id, payload)
     if task is None:
         raise HTTPException(status_code=404, detail="Task not found")

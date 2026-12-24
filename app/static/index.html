@@ -243,16 +243,84 @@
           tabindex="0"
           hidden
         >
-          <div class="empty-card">
-            <p class="card-kicker">TASKS</p>
-            <h2>Your task list will live here.</h2>
-            <p>
-              Tasks will appear here when the task view is connected. No tasks
-              are being shown or managed in this shell yet.
-            </p>
-            <button class="action-button" type="button" data-switch-tab="capture">
-              View Capture
-            </button>
+          <div class="tasks-view">
+            <section class="tasks-progress-card" aria-labelledby="tasks-heading">
+              <div class="tasks-heading">
+                <div>
+                  <p class="card-kicker">TASKS</p>
+                  <h2 id="tasks-heading">Your work, all in one place.</h2>
+                </div>
+                <p id="tasks-progress-text" class="tasks-progress-text">0 / 0 done · 0%</p>
+              </div>
+              <div
+                id="tasks-progress"
+                class="tasks-progress"
+                role="progressbar"
+                aria-label="Task completion"
+                aria-valuemin="0"
+                aria-valuemax="0"
+                aria-valuenow="0"
+              >
+                <span id="tasks-progress-fill" class="tasks-progress-fill"></span>
+              </div>
+            </section>
+
+            <section class="task-summary-cards" aria-label="Task summaries">
+              <button
+                class="task-summary-card"
+                type="button"
+                data-summary-filter="overdue"
+                aria-pressed="false"
+              >
+                <span>Overdue</span>
+                <strong id="tasks-overdue-count">0</strong>
+              </button>
+              <button
+                class="task-summary-card"
+                type="button"
+                data-summary-filter="waiting_on"
+                aria-pressed="false"
+              >
+                <span>Waiting on Others</span>
+                <strong id="tasks-waiting-count">0</strong>
+              </button>
+              <button
+                class="task-summary-card"
+                type="button"
+                data-summary-filter="needs_clarification"
+                aria-pressed="false"
+              >
+                <span>Needs Clarification</span>
+                <strong id="tasks-clarification-count">0</strong>
+              </button>
+            </section>
+
+            <section class="tasks-controls" aria-label="Filter tasks">
+              <div class="task-filter-pills" role="group" aria-label="Task filters">
+                <button class="task-filter-button" type="button" data-task-filter="all" aria-pressed="true">All</button>
+                <button class="task-filter-button" type="button" data-task-filter="me" aria-pressed="false">My Tasks</button>
+                <button class="task-filter-button" type="button" data-task-filter="waiting_on" aria-pressed="false">Waiting on Others</button>
+                <button class="task-filter-button" type="button" data-task-filter="needs_clarification" aria-pressed="false">Needs Clarification</button>
+                <button class="task-filter-button" type="button" data-task-filter="done" aria-pressed="false">Done</button>
+              </div>
+              <label class="task-project-filter" for="tasks-project-filter">
+                <span>Project</span>
+                <select id="tasks-project-filter">
+                  <option value="">All projects</option>
+                </select>
+              </label>
+            </section>
+
+            <div id="tasks-empty-state" class="tasks-empty-state" role="status" hidden>
+              <h3 id="tasks-empty-heading"></h3>
+              <p id="tasks-empty-description"></p>
+              <button
+                id="tasks-empty-action"
+                class="action-button"
+                type="button"
+              >View Capture</button>
+            </div>
+            <div id="tasks-list" class="tasks-list" aria-live="polite" aria-busy="false"></div>
           </div>
         </section>
 
