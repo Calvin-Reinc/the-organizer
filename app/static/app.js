@@ -38,12 +38,38 @@
   const saveConfirmation = document.getElementById("save-confirmation");
   const projectNameOptions = document.getElementById("project-name-options");
   const projectHintOptions = document.getElementById("project-hint-options");
+  const tasksProgressText = document.getElementById("tasks-progress-text");
+  const tasksProgress = document.getElementById("tasks-progress");
+  const tasksProgressFill = document.getElementById("tasks-progress-fill");
+  const tasksOverdueCount = document.getElementById("tasks-overdue-count");
+  const tasksWaitingCount = document.getElementById("tasks-waiting-count");
+  const tasksClarificationCount = document.getElementById("tasks-clarification-count");
+  const tasksProjectFilter = document.getElementById("tasks-project-filter");
+  const tasksEmptyState = document.getElementById("tasks-empty-state");
+  const tasksEmptyHeading = document.getElementById("tasks-empty-heading");
+  const tasksEmptyDescription = document.getElementById("tasks-empty-description");
+  const tasksEmptyAction = document.getElementById("tasks-empty-action");
+  const tasksList = document.getElementById("tasks-list");
+  const taskSummaryButtons = Array.from(
+    document.querySelectorAll("[data-summary-filter]"),
+  );
+  const taskFilterButtons = Array.from(
+    document.querySelectorAll("[data-task-filter]"),
+  );
   let existingProjectNamesPromise = null;
   let currentDraft = null;
   let taskRowElements = new Map();
   let isExtracting = false;
   let isSaving = false;
-  let activeTab = null;
+  let tasks = [];
+  let projects = [];
+  let taskSummary = null;
+  let currentTaskFilter = "all";
+  let selectedProjectId = "";
+  let editingTaskId = null;
+  let expandedQuoteTaskId = null;
+  let savingTaskId = null;
+  let taskRequestNumber = 0;
 
   if (
     tabButtons.length !== tabNames.length ||
@@ -76,6 +102,18 @@
       saveConfirmation,
       projectNameOptions,
       projectHintOptions,
+      tasksProgressText,
+      tasksProgress,
+      tasksProgressFill,
+      tasksOverdueCount,
+      tasksWaitingCount,
+      tasksClarificationCount,
+      tasksProjectFilter,
+      tasksEmptyState,
+      tasksEmptyHeading,
+      tasksEmptyDescription,
+      tasksEmptyAction,
+      tasksList,
     ].some((element) => !element)
   ) {
     throw new Error("The organiser shell is missing required elements.");
@@ -406,6 +444,452 @@
     };
   }
 
+  function isTaskNeedsClarification(task) {
+    return task.is_ambiguous === true || task.owner === null;
+  }
+
+  function isTaskOverdue(task, today = getLocalDateString()) {
+    return (
+      task.status === "open" &&
+      typeof task.due_date === "string" &&
+      task.due_date < today
+    );
+  }
+
+  function getVisibleTasks() {
+    const today = getLocalDateString();
+    const visibleTasks = tasks.filter((task) => {
+      if (
+        selectedProjectId &&
+        String(task.project_id) !== selectedProjectId
+      ) {
+        return false;
+      }
+      switch (currentTaskFilter) {
+        case "me":
+          return task.owner === "Me";
+        case "waiting_on":
+          return task.owner !== null && task.owner !== "Me";
+        case "needs_clarification":
+          return isTaskNeedsClarification(task);
+        case "done":
+          return task.status === "done";
+        case "overdue":
+          return isTaskOverdue(task, today);
+        default:
+          return true;
+      }
+    });
+
+    return visibleTasks.sort((left, right) => {
+      const leftDone = left.status === "done";
+      const rightDone = right.status === "done";
+      if (leftDone !== rightDone) {
+        return leftDone ? 1 : -1;
+      }
+      if (!leftDone) {
+        const leftOverdue = isTaskOverdue(left, today);
+        const rightOverdue = isTaskOverdue(right, today);
+        if (leftOverdue !== rightOverdue) {
+          return leftOverdue ? -1 : 1;
+        }
+        if (left.due_date !== right.due_date) {
+          if (!left.due_date) {
+            return 1;
+          }
+          if (!right.due_date) {
+            return -1;
+          }
+          return left.due_date.localeCompare(right.due_date);
+        }
+      }
+      return left.id - right.id;
+    });
+  }
+
+  function createTaskBadge(text, className = "") {
+    const badge = document.createElement("span");
+    badge.className = `task-badge ${className}`.trim();
+    badge.textContent = text;
+    return badge;
+  }
+
+  function createTaskDetails(labelText, value) {
+    const item = document.createElement("p");
+    const label = document.createElement("strong");
+    const text = document.createElement("span");
+    label.textContent = labelText;
+    text.textContent = String(value ?? "");
+    item.append(label, text);
+    return item;
+  }
+
+  function createTaskEditor(task, row) {
+    const drawer = document.createElement("div");
+    const fields = document.createElement("div");
+    const ownerInput = document.createElement("input");
+    const dueDateInput = document.createElement("input");
+    const prioritySelect = document.createElement("select");
+    const projectSelect = document.createElement("select");
+    const clarificationLabel = document.createElement("label");
+    const clarificationCheckbox = document.createElement("input");
+    const clarificationText = document.createElement("span");
+    const actions = document.createElement("div");
+    const saveButton = document.createElement("button");
+    const cancelButton = document.createElement("button");
+
+    drawer.className = "task-inline-editor";
+    fields.className = "task-inline-editor-fields";
+    ownerInput.type = "text";
+    ownerInput.value = task.owner ?? "";
+    ownerInput.autocomplete = "off";
+    dueDateInput.type = "date";
+    dueDateInput.value = task.due_date ?? "";
+    for (const value of ["low", "medium", "high"]) {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = value[0].toUpperCase() + value.slice(1);
+      prioritySelect.append(option);
+    }
+    prioritySelect.value = task.priority;
+    for (const project of projects) {
+      const option = document.createElement("option");
+      option.value = String(project.id);
+      option.textContent = project.name;
+      projectSelect.append(option);
+    }
+    projectSelect.value = String(task.project_id);
+    clarificationLabel.className = "task-clarification-control";
+    clarificationCheckbox.type = "checkbox";
+    clarificationCheckbox.checked = task.is_ambiguous === true;
+    clarificationText.textContent = "Needs clarification";
+    clarificationLabel.append(clarificationCheckbox, clarificationText);
+    fields.append(
+      createLabeledControl("Owner", ownerInput, "task-inline-field"),
+      createLabeledControl("Due date", dueDateInput, "task-inline-field"),
+      createLabeledControl("Priority", prioritySelect, "task-inline-field"),
+      createLabeledControl("Project", projectSelect, "task-inline-field"),
+      clarificationLabel,
+    );
+
+    actions.className = "task-inline-editor-actions";
+    saveButton.className = "primary-button";
+    saveButton.type = "button";
+    saveButton.textContent = "Save";
+    cancelButton.className = "secondary-button";
+    cancelButton.type = "button";
+    cancelButton.textContent = "Cancel";
+
+    const setSaving = (isSavingNow) => {
+      for (const control of drawer.querySelectorAll("input, select")) {
+        control.disabled = isSavingNow;
+      }
+      saveButton.disabled = isSavingNow;
+      cancelButton.disabled = isSavingNow;
+    };
+
+    saveButton.addEventListener("click", async () => {
+      if (savingTaskId === task.id) {
+        return;
+      }
+      const update = {};
+      const owner = ownerInput.value.trim() || null;
+      const dueDate = dueDateInput.value || null;
+      const projectId = Number(projectSelect.value);
+      if (owner !== task.owner) {
+        update.owner = owner;
+      }
+      if (dueDate !== task.due_date) {
+        update.due_date = dueDate;
+      }
+      if (prioritySelect.value !== task.priority) {
+        update.priority = prioritySelect.value;
+      }
+      if (clarificationCheckbox.checked !== (task.is_ambiguous === true)) {
+        update.is_ambiguous = clarificationCheckbox.checked;
+      }
+      if (projectId !== task.project_id) {
+        update.project_id = projectId;
+      }
+      if (Object.keys(update).length === 0) {
+        editingTaskId = null;
+        renderTasks();
+        return;
+      }
+
+      savingTaskId = task.id;
+      setSaving(true);
+      try {
+        await apiFetch(`/api/tasks/${task.id}`, {
+          method: "PATCH",
+          body: JSON.stringify(update),
+        });
+        editingTaskId = null;
+        expandedQuoteTaskId = null;
+        await loadTasksAndProjects();
+      } catch (error) {
+        showToast(
+          `Could not save task: ${error instanceof Error ? error.message : String(error)}`,
+          "error",
+        );
+      } finally {
+        savingTaskId = null;
+        if (row.isConnected && editingTaskId === task.id) {
+          setSaving(false);
+        }
+      }
+    });
+    cancelButton.addEventListener("click", () => {
+      if (savingTaskId !== task.id) {
+        editingTaskId = null;
+        renderTasks();
+      }
+    });
+    actions.append(saveButton, cancelButton);
+    drawer.append(fields, actions);
+    return drawer;
+  }
+
+  function createTaskRow(task) {
+    const row = document.createElement("article");
+    const main = document.createElement("div");
+    const checkboxLabel = document.createElement("label");
+    const checkbox = document.createElement("input");
+    const checkboxCaption = document.createElement("span");
+    const content = document.createElement("div");
+    const title = document.createElement("p");
+    const metadata = document.createElement("div");
+    const actions = document.createElement("div");
+    const editButton = document.createElement("button");
+    const quoteButton = document.createElement("button");
+    const deleteButton = document.createElement("button");
+
+    row.className = `task-row${task.status === "done" ? " task-row--done" : ""}`;
+    main.className = "task-row-main";
+    checkboxLabel.className = "task-done-control";
+    checkbox.type = "checkbox";
+    checkbox.checked = task.status === "done";
+    checkbox.setAttribute(
+      "aria-label",
+      `${checkbox.checked ? "Mark open" : "Mark done"}: ${task.task}`,
+    );
+    checkbox.addEventListener("change", async () => {
+      const previousStatus = task.status;
+      checkbox.disabled = true;
+      try {
+        await apiFetch(`/api/tasks/${task.id}`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            status: checkbox.checked ? "done" : "open",
+          }),
+        });
+        await loadTasksAndProjects();
+      } catch (error) {
+        checkbox.checked = previousStatus === "done";
+        checkbox.disabled = false;
+        showToast(
+          `Could not update task: ${error instanceof Error ? error.message : String(error)}`,
+          "error",
+        );
+      }
+    });
+    checkboxCaption.textContent = "Done";
+    checkboxLabel.append(checkbox, checkboxCaption);
+
+    content.className = "task-row-content";
+    title.className = "task-row-title";
+    title.textContent = task.task;
+    metadata.className = "task-row-metadata";
+    metadata.append(
+      createTaskBadge(task.project_name, "task-badge--project"),
+      createTaskBadge(
+        task.owner === null ? "Unassigned" : task.owner,
+        task.owner === null ? "task-badge--amber" : "",
+      ),
+      createTaskBadge(
+        task.due_date ?? "No due date",
+        isTaskOverdue(task) ? "task-badge--overdue" : "",
+      ),
+      createTaskBadge(
+        task.priority,
+        `task-badge--priority task-badge--${task.priority}`,
+      ),
+    );
+    if (isTaskNeedsClarification(task)) {
+      metadata.append(createTaskBadge("Needs clarification", "task-badge--amber"));
+    }
+    content.append(title, metadata);
+
+    actions.className = "task-row-actions";
+    for (const [button, label, className] of [
+      [editButton, "Edit", "task-row-action"],
+      [quoteButton, "Quote", "task-row-action"],
+      [deleteButton, "Delete", "task-row-action task-row-action--delete"],
+    ]) {
+      button.type = "button";
+      button.className = className;
+      button.textContent = label;
+      actions.append(button);
+    }
+    editButton.setAttribute("aria-expanded", String(editingTaskId === task.id));
+    editButton.addEventListener("click", () => {
+      editingTaskId = editingTaskId === task.id ? null : task.id;
+      renderTasks();
+    });
+    quoteButton.setAttribute(
+      "aria-expanded",
+      String(expandedQuoteTaskId === task.id),
+    );
+    quoteButton.addEventListener("click", () => {
+      expandedQuoteTaskId = expandedQuoteTaskId === task.id ? null : task.id;
+      renderTasks();
+    });
+    deleteButton.addEventListener("click", async () => {
+      if (!window.confirm("Delete this task? This cannot be undone.")) {
+        return;
+      }
+      deleteButton.disabled = true;
+      try {
+        await apiFetch(`/api/tasks/${task.id}`, { method: "DELETE" });
+        if (editingTaskId === task.id) {
+          editingTaskId = null;
+        }
+        await loadTasksAndProjects();
+      } catch (error) {
+        deleteButton.disabled = false;
+        showToast(
+          `Could not delete task: ${error instanceof Error ? error.message : String(error)}`,
+          "error",
+        );
+      }
+    });
+    main.append(checkboxLabel, content, actions);
+    row.append(main);
+
+    if (editingTaskId === task.id) {
+      row.append(createTaskEditor(task, row));
+    }
+    if (expandedQuoteTaskId === task.id) {
+      const details = document.createElement("div");
+      details.className = "task-quote-details";
+      details.append(
+        createTaskDetails("Source quote", task.source_quote),
+        createTaskDetails("Note", task.note_title),
+      );
+      if (task.raw_date_phrase) {
+        details.append(createTaskDetails("Date phrase", task.raw_date_phrase));
+      }
+      row.append(details);
+    }
+    return row;
+  }
+
+  function updateTaskFilterState() {
+    for (const button of taskFilterButtons) {
+      const active = button.dataset.taskFilter === currentTaskFilter;
+      button.setAttribute("aria-pressed", String(active));
+    }
+    for (const button of taskSummaryButtons) {
+      const active = button.dataset.summaryFilter === currentTaskFilter;
+      button.setAttribute("aria-pressed", String(active));
+    }
+  }
+
+  function renderTasks() {
+    if (!taskSummary) {
+      return;
+    }
+    const { total, done, overdue, waiting_on, needs_clarification } = taskSummary;
+    const percentage = total === 0 ? 0 : Math.round((done / total) * 100);
+    tasksProgressText.textContent = `${done} / ${total} done · ${percentage}%`;
+    tasksProgress.setAttribute("aria-valuemax", String(total));
+    tasksProgress.setAttribute("aria-valuenow", String(done));
+    tasksProgressFill.style.width = `${percentage}%`;
+    tasksOverdueCount.textContent = String(overdue);
+    tasksWaitingCount.textContent = String(waiting_on);
+    tasksClarificationCount.textContent = String(needs_clarification);
+    updateTaskFilterState();
+    tasksList.replaceChildren();
+
+    const visibleTasks = getVisibleTasks();
+    tasksEmptyState.hidden = visibleTasks.length > 0;
+    if (visibleTasks.length === 0) {
+      const noTasksAtAll = total === 0;
+      tasksEmptyHeading.textContent = noTasksAtAll
+        ? "No tasks yet"
+        : "No tasks match these filters";
+      tasksEmptyDescription.textContent = noTasksAtAll
+        ? "Capture a note to extract your first action items."
+        : "Change a filter or project to see more tasks.";
+      tasksEmptyAction.textContent = noTasksAtAll
+        ? "Go to Capture"
+        : "Show All Tasks";
+      tasksEmptyAction.dataset.emptyAction = noTasksAtAll ? "capture" : "all";
+      return;
+    }
+    for (const task of visibleTasks) {
+      tasksList.append(createTaskRow(task));
+    }
+  }
+
+  function renderProjectOptions() {
+    const selectedExists =
+      !selectedProjectId ||
+      projects.some((project) => String(project.id) === selectedProjectId);
+    if (!selectedExists) {
+      selectedProjectId = "";
+    }
+    tasksProjectFilter.replaceChildren();
+    const allProjectsOption = document.createElement("option");
+    allProjectsOption.value = "";
+    allProjectsOption.textContent = "All projects";
+    tasksProjectFilter.append(allProjectsOption);
+    for (const project of projects) {
+      const option = document.createElement("option");
+      option.value = String(project.id);
+      option.textContent = project.name;
+      tasksProjectFilter.append(option);
+    }
+    tasksProjectFilter.value = selectedProjectId;
+  }
+
+  async function loadTasksAndProjects() {
+    const requestNumber = ++taskRequestNumber;
+    tasksList.setAttribute("aria-busy", "true");
+    try {
+      const [taskResponse, projectResponse] = await Promise.all([
+        apiFetch("/api/tasks"),
+        apiFetch("/api/projects"),
+      ]);
+      if (
+        !Array.isArray(taskResponse?.tasks) ||
+        !Array.isArray(projectResponse?.projects) ||
+        !taskResponse?.summary
+      ) {
+        throw new Error("The organiser returned an invalid task response.");
+      }
+      if (requestNumber !== taskRequestNumber) {
+        return;
+      }
+      tasks = taskResponse.tasks;
+      taskSummary = taskResponse.summary;
+      projects = projectResponse.projects;
+      renderProjectOptions();
+      renderTasks();
+    } catch (error) {
+      if (requestNumber === taskRequestNumber) {
+        showToast(
+          `Could not load tasks: ${error instanceof Error ? error.message : String(error)}`,
+          "error",
+        );
+      }
+    } finally {
+      if (requestNumber === taskRequestNumber) {
+        tasksList.setAttribute("aria-busy", "false");
+      }
+    }
+  }
+
   async function extractNote(event) {
     event.preventDefault();
     if (isExtracting) {
@@ -559,8 +1043,6 @@
     }
 
     const { updateHash = true, focus = false } = options;
-    const changed = activeTab !== tabName;
-    activeTab = tabName;
 
     for (const button of tabButtons) {
       const isSelected = button.dataset.tab === tabName;
@@ -584,9 +1066,7 @@
     if (focus) {
       document.getElementById(`tab-${tabName}`).focus();
     }
-    if (changed) {
-      runTabOpenHooks(tabName);
-    }
+    runTabOpenHooks(tabName);
     return true;
   }
 
@@ -643,6 +1123,35 @@
   window.registerTabOpenHook = registerTabOpenHook;
   window.apiFetch = apiFetch;
   window.showToast = showToast;
+
+  for (const button of taskFilterButtons) {
+    button.addEventListener("click", () => {
+      currentTaskFilter = button.dataset.taskFilter;
+      renderTasks();
+    });
+  }
+  for (const button of taskSummaryButtons) {
+    button.addEventListener("click", () => {
+      const nextFilter = button.dataset.summaryFilter;
+      currentTaskFilter = currentTaskFilter === nextFilter ? "all" : nextFilter;
+      renderTasks();
+    });
+  }
+  tasksProjectFilter.addEventListener("change", () => {
+    selectedProjectId = tasksProjectFilter.value;
+    renderTasks();
+  });
+  tasksEmptyAction.addEventListener("click", () => {
+    if (tasksEmptyAction.dataset.emptyAction === "capture") {
+      switchTab("capture");
+      return;
+    }
+    currentTaskFilter = "all";
+    selectedProjectId = "";
+    tasksProjectFilter.value = "";
+    renderTasks();
+  });
+  registerTabOpenHook("tasks", loadTasksAndProjects);
 
   syncTabFromHash();
 })();

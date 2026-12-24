@@ -341,7 +341,7 @@ def list_tasks(
     """Return filtered tasks with summary counts from the filtered result set."""
     conditions: list[str] = []
     parameters: list[object] = []
-
+    # Build the WHERE clause based on the provided filters
     if status is not None:
         conditions.append("t.status = ?")
         parameters.append(status)

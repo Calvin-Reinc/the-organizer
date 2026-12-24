@@ -279,6 +279,47 @@ def test_patch_and_delete_task_endpoints(monkeypatch, tmp_path: Path) -> None:
     assert listed_after_delete.json()["summary"]["total"] == 0
 
 
+def test_patch_task_can_reassign_project(api_client_with_database: TestClient) -> None:
+    client = api_client_with_database
+    note = _save_note(
+        client,
+        title="First project task",
+        project_name="First project",
+        raw_text="Complete the first project task.",
+        action_items=[
+            {
+                "task": "Complete the task",
+                "is_ambiguous": False,
+                "source_quote": "Complete the first project task.",
+            }
+        ],
+    )
+    _save_note(
+        client,
+        title="Second project note",
+        project_name="Second project",
+        raw_text="A separate project.",
+    )
+    projects = client.get("/api/projects").json()["projects"]
+    second_project_id = next(
+        project["id"] for project in projects if project["name"] == "Second project"
+    )
+
+    patched = client.patch(
+        f"/api/tasks/{note['task_ids'][0]}",
+        json={"project_id": second_project_id},
+    )
+    invalid_project = client.patch(
+        f"/api/tasks/{note['task_ids'][0]}",
+        json={"project_id": 999},
+    )
+
+    assert patched.status_code == 200
+    assert patched.json()["project_id"] == second_project_id
+    assert patched.json()["project_name"] == "Second project"
+    assert invalid_project.status_code == 404
+
+
 def test_demo_seed_endpoint_is_repeatable(monkeypatch, tmp_path: Path) -> None:
     db_path = tmp_path / "organiser.db"
     monkeypatch.setattr(main_module, "init_db", lambda: database.init_db(db_path))
