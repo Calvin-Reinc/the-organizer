@@ -7,6 +7,33 @@
       document.getElementById(`panel-${tabName}`),
     ]),
   );
+  const homePanel = document.getElementById("panel-home");
+  const homeHeading = document.getElementById("home-heading");
+  const homeLink = document.getElementById("app-brand");
+  const appLayout = document.getElementById("app-layout");
+  const sidebarToggle = document.getElementById("sidebar-toggle");
+  if (appLayout && sidebarToggle) {
+    const preferenceKey = "organiser-sidebar-collapsed";
+    let isCollapsed = false;
+    try {
+      isCollapsed = localStorage.getItem(preferenceKey) === "true";
+    } catch {}
+    const updateSidebarToggle = () => {
+      isCollapsed = appLayout.classList.contains("is-collapsed");
+      sidebarToggle.setAttribute("aria-expanded", String(!isCollapsed));
+      sidebarToggle.setAttribute("aria-label", `${isCollapsed ? "Expand" : "Collapse"} sidebar`);
+      sidebarToggle.title = `${isCollapsed ? "Expand" : "Collapse"} sidebar`;
+    };
+    appLayout.classList.toggle("is-collapsed", isCollapsed);
+    updateSidebarToggle();
+    sidebarToggle.addEventListener("click", () => {
+      appLayout.classList.toggle("is-collapsed");
+      updateSidebarToggle();
+      try {
+        localStorage.setItem(preferenceKey, String(isCollapsed));
+      } catch {}
+    });
+  }
   const tabOpenHooks = new Map(tabNames.map((tabName) => [tabName, new Set()]));
   const toastContainer = document.getElementById("toast-container");
   const composeForm = document.getElementById("compose-form");
@@ -101,6 +128,11 @@
   if (
     tabButtons.length !== tabNames.length ||
     [
+      homePanel,
+      homeHeading,
+      homeLink,
+      appLayout,
+      sidebarToggle,
       toastContainer,
       composeForm,
       composeFields,
@@ -260,7 +292,10 @@
           populateProjectDatalists(uniqueNames);
           return uniqueNames;
         })
-        .catch(() => []);
+        .catch(() => {
+          existingProjectNamesPromise = null;
+          return [];
+        });
     }
     return existingProjectNamesPromise;
   }
@@ -305,7 +340,7 @@
     clarificationTasksSection.hidden = clarificationTasks.length === 0;
   }
 
-  function createTaskRow(task) {
+  function createPreviewTaskRow(task) {
     const row = document.createElement("article");
     const fields = document.createElement("div");
     const taskInput = document.createElement("input");
@@ -420,7 +455,7 @@
     clarificationTaskList.replaceChildren();
 
     for (const task of currentDraft.action_items) {
-      const row = createTaskRow(task);
+      const row = createPreviewTaskRow(task);
       taskRowElements.set(task, row);
     }
     updateTaskGroups();
@@ -694,7 +729,7 @@
     return drawer;
   }
 
-  function createTaskRow(task) {
+  function createSavedTaskRow(task) {
     const row = document.createElement("article");
     const main = document.createElement("div");
     const checkboxLabel = document.createElement("label");
@@ -872,7 +907,7 @@
       return;
     }
     for (const task of visibleTasks) {
-      tasksList.append(createTaskRow(task));
+      tasksList.append(createSavedTaskRow(task));
     }
   }
 
@@ -1562,6 +1597,10 @@
       rawNote.focus();
       return;
     }
+    if (currentDraft.action_items.some((task) => !trimmed(task.task))) {
+      showToast("Add a description to each task or remove blank tasks before saving.", "error");
+      return;
+    }
 
     isSaving = true;
     setPreviewBusy(true);
@@ -1572,6 +1611,7 @@
         method: "POST",
         body: JSON.stringify(createSavePayload()),
       });
+      existingProjectNamesPromise = null;
       currentDraft = null;
       taskRowElements.clear();
       previewCard.hidden = true;
@@ -1615,7 +1655,7 @@
       source_quote: "",
     };
     currentDraft.action_items.push(task);
-    const row = createTaskRow(task);
+    const row = createPreviewTaskRow(task);
     taskRowElements.set(task, row);
     updateTaskGroups();
     row.querySelector("input[type='text']").focus();
@@ -1654,22 +1694,31 @@
   }
 
   function switchTab(tabName, options = {}) {
-    if (!tabOpenHooks.has(tabName)) {
+    const isHome = tabName === "home";
+    if (!isHome && !tabOpenHooks.has(tabName)) {
       return false;
     }
 
     const { updateHash = true, focus = false } = options;
 
     for (const button of tabButtons) {
-      const isSelected = button.dataset.tab === tabName;
+      const isSelected = !isHome && button.dataset.tab === tabName;
       button.setAttribute("aria-selected", String(isSelected));
-      button.tabIndex = isSelected ? 0 : -1;
+      button.tabIndex =
+        isSelected || (isHome && button.dataset.tab === "capture") ? 0 : -1;
     }
     for (const [name, panel] of tabPanels) {
       if (!panel) {
         throw new Error(`The ${name} tab panel is missing.`);
       }
-      panel.hidden = name !== tabName;
+      panel.hidden = isHome || name !== tabName;
+    }
+    homePanel.hidden = !isHome;
+    appLayout.classList.toggle("is-home", isHome);
+    if (isHome) {
+      homeLink.setAttribute("aria-current", "page");
+    } else {
+      homeLink.removeAttribute("aria-current");
     }
 
     if (updateHash && window.location.hash !== `#${tabName}`) {
@@ -1679,15 +1728,29 @@
         `${window.location.pathname}${window.location.search}#${tabName}`,
       );
     }
-    if (focus) {
+    if (focus && !isHome) {
       document.getElementById(`tab-${tabName}`).focus();
+    } else if (focus && isHome) {
+      homeHeading.focus();
     }
-    runTabOpenHooks(tabName);
+    if (!isHome) {
+      runTabOpenHooks(tabName);
+    }
     return true;
   }
 
   function syncTabFromHash() {
     const requestedTab = window.location.hash.slice(1);
+    if (
+      requestedTab === "home" ||
+      (!requestedTab && window.location.pathname === "/")
+    ) {
+      switchTab("home", {
+        updateHash: false,
+        focus: document.activeElement !== document.body,
+      });
+      return;
+    }
     const tabName = tabOpenHooks.has(requestedTab) ? requestedTab : "capture";
 
     if (window.location.hash !== `#${tabName}`) {
@@ -1705,9 +1768,11 @@
     let nextIndex;
 
     switch (event.key) {
+      case "ArrowDown":
       case "ArrowRight":
         nextIndex = (currentIndex + 1) % tabNames.length;
         break;
+      case "ArrowUp":
       case "ArrowLeft":
         nextIndex = (currentIndex - 1 + tabNames.length) % tabNames.length;
         break;
@@ -1732,6 +1797,19 @@
   for (const button of document.querySelectorAll("[data-switch-tab]")) {
     button.addEventListener("click", () => switchTab(button.dataset.switchTab));
   }
+  homeLink.addEventListener("click", (event) => {
+    if (
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+    event.preventDefault();
+    switchTab("home", { focus: true });
+  });
 
   window.addEventListener("hashchange", syncTabFromHash);
   window.addEventListener("popstate", syncTabFromHash);
