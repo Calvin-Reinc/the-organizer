@@ -94,3 +94,12 @@
 - I also hit the RPD quota while trying to debug the ai issue
 - i sent a brain-dump text and it held me on for a long time of debugging
 
+In your README (US-22) and interview, you have a really strong, honest story: you didn't waste time typing boilerplate by hand, and you didn't blindly vibe-code a fragile app — you acted like a developer steering an AI agent through specs, guardrails, PR reviews, and real debugging (like the 502 JSON issue).
+
+---
+on #capture tab after the llm and returned a JSON, the previewItem reused the project's review which is a read only, and technically there shouldn't be a delete,quote, rather an editable preview
+
+---
+30-12  - i changed the llm to groq "supposedly" but the setting.provider still reads the llm model as gemini even though i have changed the .env values. 
+- turns out load.dotenv doesnt overwrite the .env if its not null, hence the provider remained "gemini" until overwritten
+found the problem - groq sits behind cloudfare, it often blocks the signature and since it returned 401/403 the except took it as the llm model rejecting its api key.
