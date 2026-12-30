@@ -62,7 +62,7 @@ body {
 /* ==================== LAYOUT & HOME ISOLATION ==================== */
 .app-layout {
   display: grid;
-  grid-template-columns: 228px 1fr;
+  grid-template-columns: 228px minmax(0, 1fr);
   min-height: 100vh;
 }
 
@@ -82,7 +82,7 @@ body {
 }
 
 .app-layout.is-collapsed {
-  grid-template-columns: 68px 1fr;
+  grid-template-columns: 68px minmax(0, 1fr);
 }
 
 .app-layout.is-home.is-collapsed {
@@ -799,22 +799,23 @@ select:focus {
 .task-quote-details { min-width: 0; margin-top: 0.7rem; padding-top: 0.7rem; border-top: 1px solid var(--border); font-size: 0.84rem; color: var(--text-muted); }
 .task-quote-details p { margin: 0.2rem 0; display: flex; flex-wrap: wrap; gap: 0.5rem; overflow-wrap: anywhere; }
 
-.projects-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0.75rem; }
-.project-card { text-align: left; color: var(--text); display: grid; gap: 0.55rem; cursor: pointer; }
+.projects-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 0.75rem; min-width: 0; }
+.project-card { min-width: 0; text-align: left; color: var(--text); display: grid; gap: 0.55rem; cursor: pointer; }
 .project-card[aria-pressed="true"] { border-color: var(--accent); }
-.project-card-name { font-weight: 600; }
+.project-card-name { font-weight: 600; overflow-wrap: anywhere; }
 .project-card-progress-label,
 .project-card-due { font-size: 0.78rem; color: var(--text-muted); }
 .project-card-due--overdue { color: var(--danger); }
-.project-card-metrics { display: flex; gap: 0.8rem; font-size: 0.8rem; color: var(--text-muted); }
+.project-card-metrics { display: flex; flex-wrap: wrap; gap: 0.8rem; font-size: 0.8rem; color: var(--text-muted); }
 .project-metric { display: inline-flex; gap: 0.25rem; }
 .project-metric--unclear { color: var(--amber); }
 
-.project-detail-panel { margin-top: 1rem; display: grid; gap: 0.9rem; }
-.project-detail-sections { display: grid; gap: 1rem; }
+.project-detail-panel { min-width: 0; margin-top: 1rem; display: grid; gap: 0.9rem; }
+.project-detail-sections { display: grid; gap: 1rem; min-width: 0; }
 
 .project-task-row,
 .note-task-row {
+  min-width: 0;
   display: flex;
   gap: 0.65rem;
   align-items: flex-start;
@@ -825,9 +826,11 @@ select:focus {
 }
 .project-task-row input,
 .note-task-row input { width: auto; }
+.project-task-content { min-width: 0; overflow-wrap: anywhere; }
 
 .note-summary-toggle {
   width: 100%;
+  min-width: 0;
   text-align: left;
   background: transparent;
   color: var(--text);
@@ -839,15 +842,15 @@ select:focus {
   position: relative;
 }
 
-.note-card-heading { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; padding-right: 1.5rem; }
-.note-card-title { font-weight: 600; }
+.note-card-heading { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; padding-right: 1.5rem; min-width: 0; }
+.note-card-title { font-weight: 600; overflow-wrap: anywhere; }
 .note-project-badge,
 .note-type-badge { font-size: 0.74rem; padding: 0.1rem 0.5rem; border-radius: 999px; background: var(--surface-2); color: var(--accent); }
-.note-card-metadata { display: flex; gap: 0.6rem; font-size: 0.78rem; color: var(--text-muted); align-items: center; }
-.note-card-summary { font-size: 0.9rem; color: var(--text-muted); }
+.note-card-metadata { display: flex; flex-wrap: wrap; gap: 0.6rem; font-size: 0.78rem; color: var(--text-muted); align-items: center; }
+.note-card-summary { font-size: 0.9rem; color: var(--text-muted); overflow-wrap: anywhere; }
 .note-expand-icon { position: absolute; right: 0; top: 0; font-family: var(--font-mono); color: var(--text-muted); }
 .note-detail { margin-top: 0.8rem; padding-top: 0.8rem; border-top: 1px solid var(--border); display: grid; gap: 0.65rem; }
-.note-raw-text { margin: 0; padding: 0.75rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; white-space: pre-wrap; font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-muted); }
+.note-raw-text { margin: 0; padding: 0.75rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-muted); }
 .note-delete-button { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 0.45rem 0.8rem; cursor: pointer; }
 
 .empty-state { text-align: center; padding: 2rem; }
@@ -882,7 +885,7 @@ select:focus {
 
 @media (max-width: 720px) {
   .app-layout,
-  .app-layout.is-collapsed { grid-template-columns: 1fr; }
+  .app-layout.is-collapsed { grid-template-columns: minmax(0, 1fr); }
   .sidebar { border-right: 0; border-bottom: 1px solid var(--border); }
   .app-layout.is-collapsed .sidebar-top { flex-direction: row; justify-content: space-between; }
   .tab-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -890,6 +893,17 @@ select:focus {
   .app-layout.is-collapsed .tab-nav { display: none; }
   .main-content { padding: 1.25rem 1rem; }
   .tasks-toolbar select { width: 100%; max-width: 100%; }
+  .task-row { padding: 0.8rem; }
+  .task-row-main {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.55rem 0.7rem;
+  }
+  .task-row-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+  .projects-grid { grid-template-columns: minmax(0, 1fr); }
   .task-inline-editor-fields { grid-template-columns: minmax(0, 1fr); }
   .task-inline-editor-actions { flex-wrap: wrap; }
   .task-quote-details p { display: block; }
