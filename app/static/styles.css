@@ -180,6 +180,16 @@ body {
   display: block;
 }
 
+.app-layout.is-collapsed .sidebar {
+  min-width: 0;
+  padding-inline: 0.5rem;
+}
+
+.app-layout.is-collapsed .sidebar-top {
+  flex-direction: column;
+  align-items: center;
+}
+
 .tab-button:hover {
   background: var(--surface-2);
   color: var(--text);
@@ -674,7 +684,7 @@ select:focus {
 }
 
 /* ==================== TASKS, PROJECTS & NOTES ==================== */
-.tasks-overview { display: grid; gap: 0.85rem; margin-bottom: 1rem; }
+.tasks-overview { display: grid; gap: 0.85rem; margin-bottom: 1rem; min-width: 0; }
 .progress-row { display: flex; justify-content: space-between; font-size: 0.9rem; }
 .progress-track,
 .project-card-progress {
@@ -716,6 +726,7 @@ select:focus {
 }
 
 .tasks-toolbar {
+  min-width: 0;
   display: flex;
   justify-content: space-between;
   flex-wrap: wrap;
@@ -725,12 +736,13 @@ select:focus {
 }
 
 .tasks-toolbar select { width: auto; }
-.filter-pills { display: flex; flex-wrap: wrap; gap: 0.35rem; }
-.tasks-list { display: grid; gap: 0.65rem; }
+.filter-pills { display: flex; flex-wrap: wrap; gap: 0.35rem; min-width: 0; }
+.tasks-list { display: grid; gap: 0.65rem; min-width: 0; }
 
 .task-row,
 .note-card,
 .project-card {
+  min-width: 0;
   background: var(--surface-1);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -742,13 +754,13 @@ select:focus {
   color: var(--text-muted);
 }
 
-.task-row-main { display: flex; align-items: flex-start; gap: 0.85rem; }
-.task-row-content { flex: 1; }
-.task-row-title { margin: 0 0 0.4rem; font-weight: 500; font-size: 0.95rem; }
+.task-row-main { display: flex; align-items: flex-start; gap: 0.85rem; min-width: 0; }
+.task-row-content { flex: 1; min-width: 0; }
+.task-row-title { margin: 0 0 0.4rem; font-weight: 500; font-size: 0.95rem; overflow-wrap: anywhere; }
 .task-row-metadata,
 .project-task-metadata,
 .note-task-metadata { display: flex; flex-wrap: wrap; gap: 0.35rem; }
-.task-row-actions { display: flex; gap: 0.35rem; }
+.task-row-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; min-width: 0; }
 
 .task-row-action {
   background: var(--surface-2);
@@ -764,12 +776,14 @@ select:focus {
 .note-delete-button { color: var(--danger); }
 
 .task-badge {
+  max-width: 100%;
   font-size: 0.72rem;
   padding: 0.12rem 0.5rem;
   border-radius: 999px;
   background: var(--surface-2);
   border: 1px solid var(--border);
   color: var(--text-muted);
+  overflow-wrap: anywhere;
 }
 .task-badge--project { color: var(--accent); border-color: rgba(167, 139, 250, 0.3); }
 .task-badge--amber { background: var(--amber-soft); color: var(--amber); border-color: transparent; }
@@ -779,11 +793,11 @@ select:focus {
 .task-badge--medium { background: var(--amber-soft); color: var(--amber); border-color: transparent; }
 .task-badge--high { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
 
-.task-inline-editor { margin-top: 0.8rem; padding-top: 0.8rem; border-top: 1px solid var(--border); display: grid; gap: 0.7rem; }
+.task-inline-editor { min-width: 0; margin-top: 0.8rem; padding-top: 0.8rem; border-top: 1px solid var(--border); display: grid; gap: 0.7rem; }
 .task-inline-editor-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 0.6rem; }
 .task-inline-editor-actions { display: flex; gap: 0.5rem; }
-.task-quote-details { margin-top: 0.7rem; padding-top: 0.7rem; border-top: 1px solid var(--border); font-size: 0.84rem; color: var(--text-muted); }
-.task-quote-details p { margin: 0.2rem 0; display: flex; gap: 0.5rem; }
+.task-quote-details { min-width: 0; margin-top: 0.7rem; padding-top: 0.7rem; border-top: 1px solid var(--border); font-size: 0.84rem; color: var(--text-muted); }
+.task-quote-details p { margin: 0.2rem 0; display: flex; flex-wrap: wrap; gap: 0.5rem; overflow-wrap: anywhere; }
 
 .projects-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0.75rem; }
 .project-card { text-align: left; color: var(--text); display: grid; gap: 0.55rem; cursor: pointer; }
@@ -870,9 +884,15 @@ select:focus {
   .app-layout,
   .app-layout.is-collapsed { grid-template-columns: 1fr; }
   .sidebar { border-right: 0; border-bottom: 1px solid var(--border); }
-  .tab-nav { flex-direction: row; flex-wrap: wrap; }
+  .app-layout.is-collapsed .sidebar-top { flex-direction: row; justify-content: space-between; }
+  .tab-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tab-button { min-width: 0; text-align: center; }
   .app-layout.is-collapsed .tab-nav { display: none; }
   .main-content { padding: 1.25rem 1rem; }
+  .tasks-toolbar select { width: 100%; max-width: 100%; }
+  .task-inline-editor-fields { grid-template-columns: minmax(0, 1fr); }
+  .task-inline-editor-actions { flex-wrap: wrap; }
+  .task-quote-details p { display: block; }
   .home-card { padding: 1.5rem; }
   .home-steps { grid-template-columns: 1fr; }
   .overview-top-grid { grid-template-columns: 1fr; }

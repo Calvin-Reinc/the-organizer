@@ -79,10 +79,7 @@ def _post_json(url: str, headers: dict[str, str], body: dict) -> dict:
         with request.urlopen(http_request, timeout=30) as response:
             return json.loads(response.read().decode("utf-8"))
     except error.HTTPError as exc:
-        # import logging
-        # body = exc.read().decode(errors="replace")
-        # logging.error("url=%s status=%s body=%s", exc.url, exc.code, body) 
-        # raise
+
         if exc.code in (401, 403):
             raise LLMUnavailableError("The configured AI provider rejected the API key.") from exc
         if exc.code == 429:
@@ -98,8 +95,6 @@ def call_llm(prompt: str) -> str:
     provider = settings.llm_provider.lower().strip()
     if not settings.llm_api_key:
         raise LLMUnavailableError("LLM_API_KEY is not configured.")
-    print(provider)
-    print(settings.llm_model)
     
     if provider != "groq":
         raise LLMUnavailableError(f"Unsupported LLM provider: {provider}")
