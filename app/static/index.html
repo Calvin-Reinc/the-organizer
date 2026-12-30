@@ -35,23 +35,23 @@
 
         <nav class="tab-nav" role="tablist" aria-label="Workspace sections" aria-orientation="vertical">
           <button id="tab-overview" class="tab-button" type="button" role="tab" data-tab="overview" aria-controls="panel-overview" aria-label="Overview" aria-selected="false" tabindex="0">
-            <span class="tab-icon mono" aria-hidden="true">OV</span>
+            <img class="tab-icon" src="/static/icons/home.svg" alt="" aria-hidden="true" />
             <span class="tab-label">Overview</span>
           </button>
           <button id="tab-capture" class="tab-button" type="button" role="tab" data-tab="capture" aria-controls="panel-capture" aria-label="Capture" aria-selected="false" tabindex="-1">
-            <span class="tab-icon mono" aria-hidden="true">CA</span>
+            <img class="tab-icon" src="/static/icons/overview.svg" alt="" aria-hidden="true" />
             <span class="tab-label">Capture</span>
           </button>
           <button id="tab-tasks" class="tab-button" type="button" role="tab" data-tab="tasks" aria-controls="panel-tasks" aria-label="Tasks" aria-selected="false" tabindex="-1">
-            <span class="tab-icon mono" aria-hidden="true">TK</span>
+            <img class="tab-icon" src="/static/icons/tasks.svg" alt="" aria-hidden="true" />
             <span class="tab-label">Tasks</span>
           </button>
           <button id="tab-projects" class="tab-button" type="button" role="tab" data-tab="projects" aria-controls="panel-projects" aria-label="Projects" aria-selected="false" tabindex="-1">
-            <span class="tab-icon mono" aria-hidden="true">PR</span>
+            <img class="tab-icon" src="/static/icons/projects.svg" alt="" aria-hidden="true" />
             <span class="tab-label">Projects</span>
           </button>
           <button id="tab-notes" class="tab-button" type="button" role="tab" data-tab="notes" aria-controls="panel-notes" aria-label="Notes" aria-selected="false" tabindex="-1">
-            <span class="tab-icon mono" aria-hidden="true">NO</span>
+            <img class="tab-icon" src="/static/icons/notes.svg" alt="" aria-hidden="true" />
             <span class="tab-label">Notes</span>
           </button>
         </nav>
@@ -325,10 +325,6 @@
               <div>
                 <h4 class="group-heading">Tasks (<span id="linked-task-count" class="mono">0</span>)</h4>
                 <div id="project-linked-tasks" class="stack"></div>
-              </div>
-              <div>
-                <h4 class="group-heading">Notes (<span id="project-note-count" class="mono">0</span>)</h4>
-                <div id="project-note-summaries" class="stack"></div>
               </div>
             </div>
           </section>

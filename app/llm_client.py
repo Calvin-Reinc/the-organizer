@@ -34,8 +34,10 @@ Rules:
 - Existing projects: {existing_projects}.
 - Project hint: {project_hint}.
 - Default project_name to "General / Unassigned" only when no project is clear.
-- owner must be null when unclear.
-- due_date must be "YYYY-MM-DD" or null. Never invent a date.
+- owner must be null when unclear. use the placeholder "{USER_OWNER}" for first-person commitments.
+- and set owner to the name of the person responsible for the task when clear.
+- due_date must be "YYYY-MM-DD" or null. Never invent a date. use the note date to map ambiguous phrases like "tomorrow" or "next week" or [end of month].  
+- when numbers are used e.g (11th, 16th , 27th, 2nd) use the note date to resolve the number to the next available date.
 - Normalize first-person commitments such as "I'll..." or "I will..." to "{USER_OWNER}".
 - Mark uncertain, conditional, suggested, or unconfirmed work as is_ambiguous=true.
 - Every action item must include a verbatim source_quote copied from the raw text.
@@ -73,9 +75,14 @@ def _post_json(url: str, headers: dict[str, str], body: dict) -> dict:
         method="POST",
     )
     try:
+        http_request.add_header("User-Agent", "the-organizer/1.0")
         with request.urlopen(http_request, timeout=30) as response:
             return json.loads(response.read().decode("utf-8"))
     except error.HTTPError as exc:
+        # import logging
+        # body = exc.read().decode(errors="replace")
+        # logging.error("url=%s status=%s body=%s", exc.url, exc.code, body) 
+        # raise
         if exc.code in (401, 403):
             raise LLMUnavailableError("The configured AI provider rejected the API key.") from exc
         if exc.code == 429:
@@ -91,51 +98,33 @@ def call_llm(prompt: str) -> str:
     provider = settings.llm_provider.lower().strip()
     if not settings.llm_api_key:
         raise LLMUnavailableError("LLM_API_KEY is not configured.")
+    print(provider)
+    print(settings.llm_model)
+    
+    if provider != "groq":
+        raise LLMUnavailableError(f"Unsupported LLM provider: {provider}")
 
-    if provider == "gemini":
-        url = (
-            "https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{settings.llm_model}:generateContent?key={settings.llm_api_key}"
-        )
-        payload = {
-            "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {
-                "responseMimeType": "application/json",
-            },
-            
-        }
-        response = _post_json(
-            url,
-            {"Content-Type": "application/json"},
-            payload,
-        )
-        try:
-            return response["candidates"][0]["content"]["parts"][0]["text"]
-        except (KeyError, IndexError, TypeError) as exc:
-            raise LLMResponseError("The AI provider returned an unexpected response.") from exc
-
-    if provider == "groq":
-        url = "https://api.groq.com/openai/v1/chat/completions"
-        payload = {
-            "model": settings.llm_model,
-            "messages": [
-                {"role": "system", "content": "You extract structured JSON."},
-                {"role": "user", "content": prompt},
-            ],
-            "response_format": {"type": "json_object"},
-        }
-        response = _post_json(
-            url,
-            {
-                "Authorization": f"Bearer {settings.llm_api_key}",
-                "Content-Type": "application/json",
-            },
-            payload,
-        )
-        try:
-            return response["choices"][0]["message"]["content"]
-        except (KeyError, IndexError, TypeError) as exc:
-            raise LLMResponseError("The AI provider returned an unexpected response.") from exc
+    url = "https://api.groq.com/openai/v1/chat/completions"
+    payload = {
+        "model": settings.llm_model,
+        "messages": [
+            {"role": "system", "content": "You extract structured JSON."},
+            {"role": "user", "content": prompt},
+        ],
+        "response_format": {"type": "json_object"},
+    }
+    response = _post_json(
+        url,
+        {
+            "Authorization": f"Bearer {settings.llm_api_key}",
+            "Content-Type": "application/json",
+        },
+        payload,
+    )
+    try:
+        return response["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise LLMResponseError("The AI provider returned an unexpected response.") from exc
 
     raise LLMUnavailableError(f"Unsupported LLM provider: {provider}")
 

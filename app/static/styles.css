@@ -68,6 +68,12 @@ body {
 
 .app-layout.is-home {
   grid-template-columns: 1fr;
+  background-image:
+    linear-gradient(rgba(12, 13, 18, 0.42), rgba(12, 13, 18, 0.62)),
+    url("/static/bg.png");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
 }
 
 /* No sidebar or tabs shown on '/' */
@@ -159,9 +165,9 @@ body {
 
 .tab-icon {
   display: none;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.7rem;
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
 }
 
 .app-layout.is-collapsed .tab-button {
@@ -171,7 +177,7 @@ body {
 }
 
 .app-layout.is-collapsed .tab-icon {
-  display: inline-flex;
+  display: block;
 }
 
 .tab-button:hover {
@@ -211,8 +217,8 @@ body {
 .home-card {
   width: 100%;
   max-width: 1040px;
-  background: var(--surface-1);
-  border: 1px solid var(--border);
+  background: rgba(54, 56, 67, 0.689);
+  backdrop-filter: blur(4px);
   border-radius: 16px;
   padding: 3rem 3.5rem;
   display: grid;
@@ -861,9 +867,11 @@ select:focus {
 .toast-dismiss { background: transparent; border: 0; color: inherit; cursor: pointer; font-size: 1rem; }
 
 @media (max-width: 720px) {
-  .app-layout { grid-template-columns: 1fr; }
+  .app-layout,
+  .app-layout.is-collapsed { grid-template-columns: 1fr; }
   .sidebar { border-right: 0; border-bottom: 1px solid var(--border); }
   .tab-nav { flex-direction: row; flex-wrap: wrap; }
+  .app-layout.is-collapsed .tab-nav { display: none; }
   .main-content { padding: 1.25rem 1rem; }
   .home-card { padding: 1.5rem; }
   .home-steps { grid-template-columns: 1fr; }
