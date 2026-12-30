@@ -19,26 +19,47 @@
   const overviewProjects = document.getElementById("overview-projects");
   const overviewTasks = document.getElementById("overview-tasks");
   const overviewTasksEmpty = document.getElementById("overview-tasks-empty");
+  const updateSidebarToggle = () => {
+    const isCollapsed = appLayout.classList.contains("is-collapsed");
+    sidebarToggle.setAttribute("aria-expanded", String(!isCollapsed));
+    sidebarToggle.setAttribute("aria-label", `${isCollapsed ? "Expand" : "Collapse"} sidebar`);
+    sidebarToggle.title = `${isCollapsed ? "Expand" : "Collapse"} sidebar`;
+  };
   if (appLayout && sidebarToggle) {
     const preferenceKey = "organiser-sidebar-collapsed";
-    let isCollapsed = false;
+    const mobileLayout = window.matchMedia("(max-width: 720px)");
+    let isCollapsed = mobileLayout.matches;
     try {
-      isCollapsed = localStorage.getItem(preferenceKey) === "true";
+      if (!mobileLayout.matches) {
+        isCollapsed = localStorage.getItem(preferenceKey) === "true";
+      }
     } catch {}
-    const updateSidebarToggle = () => {
-      isCollapsed = appLayout.classList.contains("is-collapsed");
-      sidebarToggle.setAttribute("aria-expanded", String(!isCollapsed));
-      sidebarToggle.setAttribute("aria-label", `${isCollapsed ? "Expand" : "Collapse"} sidebar`);
-      sidebarToggle.title = `${isCollapsed ? "Expand" : "Collapse"} sidebar`;
-    };
     appLayout.classList.toggle("is-collapsed", isCollapsed);
     updateSidebarToggle();
     sidebarToggle.addEventListener("click", () => {
       appLayout.classList.toggle("is-collapsed");
       updateSidebarToggle();
       try {
-        localStorage.setItem(preferenceKey, String(isCollapsed));
+        localStorage.setItem(
+          preferenceKey,
+          String(appLayout.classList.contains("is-collapsed")),
+        );
       } catch {}
+    });
+    mobileLayout.addEventListener("change", (event) => {
+      if (event.matches) {
+        appLayout.classList.add("is-collapsed");
+      } else {
+        try {
+          appLayout.classList.toggle(
+            "is-collapsed",
+            localStorage.getItem(preferenceKey) === "true",
+          );
+        } catch {
+          appLayout.classList.remove("is-collapsed");
+        }
+      }
+      updateSidebarToggle();
     });
   }
   const tabOpenHooks = new Map(tabNames.map((tabName) => [tabName, new Set()]));
@@ -101,9 +122,7 @@
   const projectDetailError = document.getElementById("project-detail-error");
   const projectDetailSections = document.getElementById("project-detail-sections");
   const linkedTaskCount = document.getElementById("linked-task-count");
-  const projectNoteCount = document.getElementById("project-note-count");
   const projectLinkedTasks = document.getElementById("project-linked-tasks");
-  const projectNoteSummaries = document.getElementById("project-note-summaries");
   const notesStatus = document.getElementById("notes-status");
   const notesList = document.getElementById("notes-list");
   const notesEmptyState = document.getElementById("notes-empty-state");
@@ -199,9 +218,7 @@
       projectDetailError,
       projectDetailSections,
       linkedTaskCount,
-      projectNoteCount,
       projectLinkedTasks,
-      projectNoteSummaries,
       notesStatus,
       notesList,
       notesEmptyState,
@@ -1350,49 +1367,13 @@
     return row;
   }
 
-  function createProjectNote(note) {
-    const article = document.createElement("article");
-    const heading = document.createElement("div");
-    const title = document.createElement("h4");
-    const noteType = document.createElement("span");
-    const metadata = document.createElement("div");
-    const noteDate = document.createElement("time");
-    const summary = document.createElement("p");
-    const nestedTasks = Array.isArray(note.action_items) ? note.action_items : [];
-
-    article.className = "project-note-card";
-    heading.className = "project-note-heading";
-    title.textContent = note.title;
-    noteType.className = "project-note-type";
-    noteType.textContent = String(note.note_type).replaceAll("_", " ");
-    heading.append(title, noteType);
-
-    metadata.className = "project-note-metadata";
-    noteDate.textContent = note.note_date;
-    noteDate.dateTime = note.note_date;
-    metadata.append(noteDate);
-    if (nestedTasks.length > 0) {
-      const doneTasks = nestedTasks.filter((task) => task.status === "done").length;
-      const ratio = document.createElement("span");
-      ratio.textContent = `${doneTasks}/${nestedTasks.length} done`;
-      metadata.append(ratio);
-    }
-
-    summary.className = "project-note-summary";
-    summary.textContent = note.summary;
-    article.append(heading, metadata, summary);
-    return article;
-  }
-
-  function renderProjectDetails(taskResponse, noteResponse) {
-    if (!Array.isArray(taskResponse?.tasks) || !Array.isArray(noteResponse?.notes)) {
+  function renderProjectDetails(taskResponse) {
+    if (!Array.isArray(taskResponse?.tasks)) {
       throw new Error("The organiser returned incomplete project details.");
     }
 
     projectLinkedTasks.replaceChildren();
-    projectNoteSummaries.replaceChildren();
     linkedTaskCount.textContent = String(taskResponse.tasks.length);
-    projectNoteCount.textContent = String(noteResponse.notes.length);
     if (taskResponse.tasks.length === 0) {
       const emptyTasks = document.createElement("p");
       emptyTasks.className = "project-detail-empty";
@@ -1401,16 +1382,6 @@
     } else {
       for (const task of taskResponse.tasks) {
         projectLinkedTasks.append(createProjectTask(task));
-      }
-    }
-    if (noteResponse.notes.length === 0) {
-      const emptyNotes = document.createElement("p");
-      emptyNotes.className = "project-detail-empty";
-      emptyNotes.textContent = "No saved notes are linked to this project.";
-      projectNoteSummaries.append(emptyNotes);
-    } else {
-      for (const note of noteResponse.notes) {
-        projectNoteSummaries.append(createProjectNote(note));
       }
     }
   }
@@ -1441,17 +1412,14 @@
 
     const query = new URLSearchParams({ project_id: String(project.id) });
     try {
-      const [taskResponse, noteResponse] = await Promise.all([
-        apiFetch(`/api/tasks?${query}`),
-        apiFetch(`/api/notes?${query}`),
-      ]);
+      const taskResponse = await apiFetch(`/api/tasks?${query}`);
       if (
         requestNumber !== projectDetailRequestNumber ||
         activeProjectId !== project.id
       ) {
         return;
       }
-      renderProjectDetails(taskResponse, noteResponse);
+      renderProjectDetails(taskResponse);
       projectDetailLoading.hidden = true;
       projectDetailSections.hidden = false;
     } catch (error) {
@@ -1969,6 +1937,10 @@
     }
     if (!isHome) {
       runTabOpenHooks(tabName);
+      if (window.matchMedia("(max-width: 720px)").matches) {
+        appLayout.classList.add("is-collapsed");
+        updateSidebarToggle();
+      }
     }
     return true;
   }
