@@ -1,340 +1,360 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>The Organiser — Notes to Tasks</title>
-    <link rel="stylesheet" href="/static/styles.css" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Organiser — Freelance &amp; Project AI</title>
     <link rel="icon" type="image/png" href="/static/logo.png" />
-    <script src="/static/app.js" defer></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/static/styles.css" />
   </head>
   <body>
-    <div id="app-layout" class="shell is-home">
-
-      <!-- Workspace sidebar (hidden automatically on #home) -->
-      <aside id="app-sidebar" class="sidebar" aria-label="Workspace navigation">
+    <div id="app-layout" class="app-layout is-home">
+      <!-- Workspace sidebar (hidden on '/' via .is-home) -->
+      <aside class="sidebar" aria-label="Workspace navigation">
         <div class="sidebar-top">
-          <a id="app-brand" class="brand" href="#home" title="Back to home">
-            <span class="brand-mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H19v18H7.5A2.5 2.5 0 0 0 5 22z" />
-                <path d="M5 18.5A2.5 2.5 0 0 1 7.5 16H19" />
-                <path d="M9.5 7.5h6M9.5 11h4" />
-              </svg>
-            </span>
-            <span class="brand-label">The Organiser</span>
+          <a id="app-brand" class="app-brand" href="#home">
+            <img src="/static/logo.png" alt="" class="brand-logo" />
+            <span class="brand-text">Organiser</span>
           </a>
-
           <button
             id="sidebar-toggle"
-            class="sidebar-toggle"
+            class="icon-button"
             type="button"
             aria-expanded="true"
             aria-label="Collapse sidebar"
-            title="Collapse sidebar"
           >
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="3" y="3" width="18" height="18" rx="3" />
-              <path d="M9 3v18" />
-            </svg>
+            ☰
           </button>
         </div>
 
-        <nav class="nav-list" role="tablist" aria-orientation="vertical" aria-label="Organiser views">
-          <button id="tab-capture" class="nav-item" type="button" role="tab" data-tab="capture" aria-controls="panel-capture" aria-selected="false" aria-label="Capture" title="Capture">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 3l1.8 4.4L18.2 9.2l-4.4 1.8L12 15.4l-1.8-4.4L5.8 9.2l4.4-1.8L12 3z" />
-              <path d="M19 16l.7 1.8L21.5 18.5l-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7L19 16z" />
-            </svg>
-            <span class="nav-label">Capture</span>
+        <nav class="tab-nav" role="tablist" aria-label="Workspace sections" aria-orientation="vertical">
+          <button id="tab-overview" class="tab-button" type="button" role="tab" data-tab="overview" aria-controls="panel-overview" aria-label="Overview" aria-selected="false" tabindex="0">
+            <span class="tab-icon mono" aria-hidden="true">OV</span>
+            <span class="tab-label">Overview</span>
           </button>
-
-          <button id="tab-tasks" class="nav-item" type="button" role="tab" data-tab="tasks" aria-controls="panel-tasks" aria-selected="false" aria-label="Tasks" title="Tasks">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="3.5" y="3.5" width="17" height="17" rx="3" />
-              <path d="M8.5 12.2l2.3 2.3 4.7-5" />
-            </svg>
-            <span class="nav-label">Tasks</span>
+          <button id="tab-capture" class="tab-button" type="button" role="tab" data-tab="capture" aria-controls="panel-capture" aria-label="Capture" aria-selected="false" tabindex="-1">
+            <span class="tab-icon mono" aria-hidden="true">CA</span>
+            <span class="tab-label">Capture</span>
           </button>
-
-          <button id="tab-projects" class="nav-item" type="button" role="tab" data-tab="projects" aria-controls="panel-projects" aria-selected="false" aria-label="Projects" title="Projects">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-            </svg>
-            <span class="nav-label">Projects</span>
+          <button id="tab-tasks" class="tab-button" type="button" role="tab" data-tab="tasks" aria-controls="panel-tasks" aria-label="Tasks" aria-selected="false" tabindex="-1">
+            <span class="tab-icon mono" aria-hidden="true">TK</span>
+            <span class="tab-label">Tasks</span>
           </button>
-
-          <button id="tab-notes" class="nav-item" type="button" role="tab" data-tab="notes" aria-controls="panel-notes" aria-selected="false" aria-label="Notes" title="Notes">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-              <path d="M14 2v6h6M8 13h8M8 17h5" />
-            </svg>
-            <span class="nav-label">Notes</span>
+          <button id="tab-projects" class="tab-button" type="button" role="tab" data-tab="projects" aria-controls="panel-projects" aria-label="Projects" aria-selected="false" tabindex="-1">
+            <span class="tab-icon mono" aria-hidden="true">PR</span>
+            <span class="tab-label">Projects</span>
+          </button>
+          <button id="tab-notes" class="tab-button" type="button" role="tab" data-tab="notes" aria-controls="panel-notes" aria-label="Notes" aria-selected="false" tabindex="-1">
+            <span class="tab-icon mono" aria-hidden="true">NO</span>
+            <span class="tab-label">Notes</span>
           </button>
         </nav>
 
-        <p class="sidebar-privacy" title="Public demo using a free-tier AI — avoid confidential info.">
-          <span class="privacy-dot" aria-hidden="true"></span>
-          <span class="sidebar-privacy-text">Public demo — avoid confidential info.</span>
-        </p>
+        <p class="sidebar-note">Free-tier AI demo · Do not enter confidential data.</p>
       </aside>
 
-      <!-- Main content -->
-      <main class="workspace">
+      <main class="main-content">
+        <!-- ==================== HOME ('/' ONLY) ==================== -->
+        <section id="panel-home" class="home-panel" aria-labelledby="home-heading">
+          <div class="home-card">
+            <div class="home-brand-row">
+              <img src="/static/logo.png" alt="Organiser logo" class="home-logo" />
+              <span class="meta-pill">AI Workspace</span>
+            </div>
 
-        <!-- Standalone Landing Page (#home / /) -->
-        <section id="panel-home" class="landing" aria-labelledby="home-heading">
-          <div class="landing-top">
-            <span class="landing-brand">
-              <img
-                src="/static/logo.png"
-                alt=""
-                class="landing-logo"
-                width="32"
-                height="32"
-              />
-              <span class="landing-brand-name">theOrganizer</span>
-            </span>
-          </div>
-
-          <div class="landing-hero">
-            <h1 id="home-heading" class="landing-title" tabindex="-1">
-              Turn messy notes into <span class="landing-accent">clear next steps.</span>
+            <h1 id="home-heading" tabindex="-1">
+              Messy notes in.<br />Verified tasks out.
             </h1>
 
-            <p class="landing-desc">
-              Paste meeting notes, voice transcripts, or rough brain dumps. Get a short
-              summary, editable action items with owners and due dates, and one calm
-              place to track them across projects.
+            <p class="home-copy">
+              A minimal workspace for turning raw client meeting notes, voice transcripts,
+              and rough brain dumps into structured project tasks—with human review before
+              anything is saved.
             </p>
 
-            <div class="landing-actions">
-              <button type="button" class="btn btn--primary" data-switch-tab="capture">
-                Capture
-              </button>
-              <button type="button" class="btn btn--secondary" data-switch-tab="tasks">
-                My tasks
+            <div class="home-steps" aria-label="Workflow">
+              <span><code class="mono">01</code> Paste raw text</span>
+              <span><code class="mono">02</code> Review AI extraction</span>
+              <span><code class="mono">03</code> Track by owner &amp; project</span>
+            </div>
+
+            <div class="home-actions">
+              <button class="primary-button" type="button" data-switch-tab="overview">
+                Enter Workspace →
               </button>
             </div>
-          </div>
 
-          <footer class="landing-footer">
-            <ul class="landing-points">
-              <li>Source quote on every task</li>
-              <li>No invented owners or dates</li>
-              <li>Grouped by project</li>
-            </ul>
-            <p class="landing-privacy">
-              Public demo powered by a free-tier AI service — please do not enter confidential information.
+            <p class="home-privacy">
+              Notes are processed via a third-party free-tier LLM. Avoid confidential client data.
             </p>
-          </footer>
+          </div>
         </section>
 
-        <!-- Capture tab (unstyled semantic base — we'll style next) -->
-        <section id="panel-capture" class="panel" role="tabpanel" aria-labelledby="tab-capture" hidden>
-          <div class="capture-wrap">
-            <header class="page-head">
-              <h1 class="page-title">Make sense of a messy note</h1>
-              <p class="page-subtitle">Paste meeting notes, a voice transcript, or rough ideas — review the AI output before anything is saved.</p>
-            </header>
+        <!-- ==================== OVERVIEW ==================== -->
+        <section id="panel-overview" class="workspace-panel" role="tabpanel" aria-labelledby="tab-overview" hidden>
+          <header class="panel-header">
+            <h2>Overview</h2>
+            <p class="panel-subtitle">A quick view of your focus, projects, and due work.</p>
+          </header>
 
-            <!-- Compose card -->
-            <form id="compose-form" class="card compose-card">
-              <fieldset id="compose-fields" class="compose-fields">
-                <label class="field-label" for="raw-note">Note text</label>
-                <textarea
-                  id="raw-note"
-                  class="note-textarea"
-                  rows="8"
-                  placeholder="Paste meeting notes, a rambling voice transcript, or vague project thoughts…"
-                ></textarea>
-
-                <div class="compose-meta">
-                  <p class="privacy-line">Notes are sent to a third-party free-tier AI service — do not paste confidential info.</p>
-                  <span id="char-count" class="char-count">0 / 8,000</span>
-                </div>
-
-                <div class="compose-row">
-                  <label class="field">
-                    <span>Date</span>
-                    <input id="note-date" type="date" />
-                  </label>
-                  <label class="field">
-                    <span>Type</span>
-                    <select id="note-type">
-                      <option value="auto">Auto-detect</option>
-                      <option value="meeting">Meeting</option>
-                      <option value="voice_transcript">Voice transcript</option>
-                      <option value="brain_dump">Brain dump</option>
-                    </select>
-                  </label>
-                  <label class="field field--hint">
-                    <span>Project hint <em class="opt">(optional)</em></span>
-                    <input id="project-hint" type="text" list="project-hint-options" placeholder="e.g. Kestrel Roasters" autocomplete="off" />
-                  </label>
-                </div>
-
-                <datalist id="project-hint-options"></datalist>
-                <datalist id="project-name-options"></datalist>
-
-                <div class="compose-footer">
-                  <button id="extract-button" type="submit" class="btn btn--primary">
-                    <span id="extract-spinner" class="spinner" hidden aria-hidden="true"></span>
-                    <span id="extract-button-label">Extract Action Items</span>
-                  </button>
-                  <p id="extract-status" class="extract-status" role="status" hidden>Reading your note and pulling out tasks…</p>
-                </div>
-              </fieldset>
-            </form>
-
-            <!-- Editable Preview Card -->
-            <section id="preview-card" class="card preview-card" hidden aria-labelledby="preview-heading">
-              <div class="preview-head">
+          <div class="overview-top-grid">
+            <section class="surface overview-block overview-focus" aria-labelledby="overview-focus-heading">
+              <div class="overview-block-heading">
                 <div>
-                  <p class="page-eyebrow">Preview</p>
-                  <h2 id="preview-heading">Review &amp; edit before saving</h2>
+                  <h3 id="overview-focus-heading">Focus summary</h3>
+                  <p id="overview-status" class="status-text" role="status" aria-live="polite">Loading your workspace…</p>
                 </div>
-                <span id="detected-note-type" class="tag tag--teal type-pill"></span>
+                <button class="primary-button" type="button" data-switch-tab="capture">+ Capture Note</button>
               </div>
-
-              <div class="preview-grid">
-                <label class="field">
-                  <span>Project</span>
-                  <input id="preview-project-name" class="project-pill-input" type="text" list="project-name-options" placeholder="General / Unassigned" autocomplete="off" />
-                </label>
-                <label class="field">
-                  <span>Title</span>
-                  <input id="preview-title" type="text" autocomplete="off" />
-                </label>
-                <label class="field field--full">
-                  <span>Summary</span>
-                  <textarea id="preview-summary" rows="3"></textarea>
-                </label>
-              </div>
-
-              <div id="no-tasks-message" class="empty-inline" hidden>
-                <strong>No actionable tasks detected.</strong>
-                <span>You can still save this summary for reference or add a task manually below.</span>
-              </div>
-
-              <div id="ready-tasks-section" class="task-group" hidden>
-                <h3 class="task-group-title task-group-title--ready">Ready action items</h3>
-                <div id="ready-task-list" class="preview-task-list"></div>
-              </div>
-
-              <div id="clarification-tasks-section" class="task-group task-group--clarify" hidden>
-                <h3 class="task-group-title task-group-title--amber">Needs clarification</h3>
-                <div id="clarification-task-list" class="preview-task-list"></div>
-              </div>
-
-              <div class="preview-footer">
-                <button id="add-task-button" type="button" class="btn btn--secondary">+ Add task</button>
-                <div class="preview-footer-end">
-                  <button id="discard-preview-button" type="button" class="btn btn--ghost">Discard</button>
-                  <button id="save-note-button" type="button" class="btn btn--primary">Save to Organiser</button>
-                </div>
+              <strong id="overview-progress-text" class="overview-progress-label mono">0 / 0 done · 0%</strong>
+              <div id="overview-progress" class="progress-track" role="progressbar" aria-label="Overall task completion" aria-valuemin="0" aria-valuenow="0" aria-valuemax="0">
+                <div id="overview-progress-fill" class="progress-fill"></div>
               </div>
             </section>
 
-            <!-- Save Confirmation -->
-            <section id="save-confirmation" class="card confirm-card" hidden>
-              <div>
-                <p class="confirm-kicker">Saved</p>
-                <h2>Added to your organiser</h2>
-                <p class="confirm-copy">Your summary and reviewed tasks are now live in Tasks, Projects, and Notes.</p>
+            <section class="surface overview-block" aria-labelledby="overview-projects-heading">
+              <div class="overview-block-heading">
+                <div>
+                  <h3 id="overview-projects-heading">Recent project highlights</h3>
+                  <p class="panel-subtitle">Active projects that need your attention.</p>
+                </div>
               </div>
-              <button type="button" class="btn btn--primary" data-switch-tab="tasks">View in Tasks →</button>
+              <div id="overview-projects" class="overview-projects" aria-live="polite"></div>
             </section>
           </div>
+
+          <section class="surface overview-block overview-today" aria-labelledby="overview-today-heading">
+            <div class="overview-block-heading">
+              <div>
+                <h3 id="overview-today-heading">Today's tasks</h3>
+                <p class="panel-subtitle">Open items due today or already overdue.</p>
+              </div>
+              <button class="secondary-button" type="button" data-switch-tab="tasks">View all tasks</button>
+            </div>
+            <div id="overview-tasks" class="overview-task-list" aria-live="polite"></div>
+            <p id="overview-tasks-empty" class="empty-state status-text" hidden>Nothing is due today. You’re all caught up.</p>
+          </section>
         </section>
 
-        <!-- Tasks tab (semantic base — we'll style after Capture) -->
-        <section id="panel-tasks" class="panel" role="tabpanel" aria-labelledby="tab-tasks" hidden>
-          <div>
-            <h2>Tasks</h2>
-            <p id="tasks-progress-text">0 / 0 done · 0%</p>
-            <div id="tasks-progress" role="progressbar" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
-              <span id="tasks-progress-fill"></span>
-            </div>
-          </div>
+        <!-- ==================== CAPTURE ==================== -->
+        <section id="panel-capture" class="workspace-panel" role="tabpanel" aria-labelledby="tab-capture" hidden>
+          <header class="panel-header">
+            <h2>Capture</h2>
+            <p class="panel-subtitle">Extract summaries and action items, then edit before saving.</p>
+          </header>
 
-          <div>
-            <button type="button" data-summary-filter="overdue" aria-pressed="false">
-              <span>Overdue</span><strong id="tasks-overdue-count">0</strong>
-            </button>
-            <button type="button" data-summary-filter="waiting_on" aria-pressed="false">
-              <span>Waiting on Others</span><strong id="tasks-waiting-count">0</strong>
-            </button>
-            <button type="button" data-summary-filter="needs_clarification" aria-pressed="false">
-              <span>Needs Clarification</span><strong id="tasks-clarification-count">0</strong>
-            </button>
-          </div>
+          <p class="privacy-notice" role="note">Privacy reminder: do not enter confidential or sensitive information.</p>
 
-          <div>
-            <div role="group" aria-label="Task filters">
-              <button type="button" data-task-filter="all" aria-pressed="true">All</button>
-              <button type="button" data-task-filter="me" aria-pressed="false">My Tasks</button>
-              <button type="button" data-task-filter="waiting_on" aria-pressed="false">Waiting on Others</button>
-              <button type="button" data-task-filter="needs_clarification" aria-pressed="false">Needs Clarification</button>
-              <button type="button" data-task-filter="done" aria-pressed="false">Done</button>
-            </div>
-            <label>Project <select id="tasks-project-filter"></select></label>
-          </div>
+          <form id="compose-form" class="surface compose-form">
+            <fieldset id="compose-fields" class="compose-fields">
+              <label class="field">
+                <span class="field-top">
+                  <span>Raw note</span>
+                  <span id="char-count" class="char-count mono">0 / 8,000</span>
+                </span>
+                <textarea id="raw-note" rows="7" placeholder="Paste meeting notes, voice transcript, or brain dump..." required></textarea>
+              </label>
 
-          <div id="tasks-empty-state" hidden>
-            <h3 id="tasks-empty-heading">No tasks yet</h3>
-            <p id="tasks-empty-description">Capture a note to extract your first action items.</p>
-            <button id="tasks-empty-action" type="button" class="btn btn--secondary">Go to Capture</button>
-          </div>
-          <div id="tasks-list"></div>
-        </section>
-
-        <!-- Projects tab (semantic base — we'll style after Tasks) -->
-        <section id="panel-projects" class="panel" role="tabpanel" aria-labelledby="tab-projects" hidden>
-          <p id="projects-status" hidden></p>
-          <div id="projects-grid"></div>
-          <div id="projects-empty-state" hidden>
-            <h2>No projects yet</h2>
-            <p>Save your first note to start grouping work by project.</p>
-            <button type="button" class="btn btn--secondary" data-switch-tab="capture">Go to Capture</button>
-          </div>
-
-          <section id="project-detail-panel" hidden>
-            <div>
-              <h2 id="project-detail-heading"></h2>
-              <div>
-                <button id="project-open-tasks" type="button" class="btn btn--secondary">Open in Tasks →</button>
-                <button id="project-close-detail" type="button" aria-label="Close project details">×</button>
+              <div class="meta-grid">
+                <label class="field">
+                  <span>Note date</span>
+                  <input id="note-date" class="mono" type="date" required />
+                </label>
+                <label class="field">
+                  <span>Note type</span>
+                  <select id="note-type">
+                    <option value="auto">Auto-detect</option>
+                    <option value="meeting">Meeting</option>
+                    <option value="voice_transcript">Voice transcript</option>
+                    <option value="brain_dump">Brain dump</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Project hint</span>
+                  <input id="project-hint" type="text" list="project-hint-options" placeholder="Optional" autocomplete="off" />
+                  <datalist id="project-hint-options"></datalist>
+                </label>
               </div>
+            </fieldset>
+
+            <div class="form-actions">
+              <button id="extract-button" class="primary-button" type="submit">
+                <span id="extract-spinner" class="spinner" aria-hidden="true" hidden></span>
+                <span id="extract-button-label">Extract Action Items</span>
+              </button>
+              <span id="extract-status" class="status-text mono" role="status" hidden>Extracting…</span>
             </div>
-            <p id="project-detail-loading" hidden></p>
-            <p id="project-detail-error" hidden></p>
-            <div id="project-detail-sections" hidden>
-              <div>
-                <h3>Linked tasks <span id="linked-task-count">0</span></h3>
-                <div id="project-linked-tasks"></div>
-              </div>
-              <div>
-                <h3>Past note summaries <span id="project-note-count">0</span></h3>
-                <div id="project-note-summaries"></div>
+          </form>
+
+          <div id="save-confirmation" class="banner-success" role="status" hidden>
+            <span>Saved to your workspace.</span>
+            <button class="secondary-button" type="button" data-switch-tab="tasks">View Tasks</button>
+          </div>
+
+          <section id="preview-card" class="surface preview-card" aria-label="Extraction preview" hidden>
+            <div class="preview-header">
+              <h3>Review Extraction</h3>
+              <span id="detected-note-type" class="meta-pill mono"></span>
+            </div>
+
+            <div class="meta-grid">
+              <label class="field">
+                <span>Project</span>
+                <input id="preview-project-name" type="text" list="project-name-options" autocomplete="off" />
+                <datalist id="project-name-options"></datalist>
+              </label>
+              <label class="field">
+                <span>Title</span>
+                <input id="preview-title" type="text" autocomplete="off" />
+              </label>
+            </div>
+
+            <label class="field">
+              <span>Summary</span>
+              <textarea id="preview-summary" rows="3"></textarea>
+            </label>
+
+            <p id="no-tasks-message" class="status-text" hidden>No action items detected.</p>
+
+            <div id="clarification-tasks-section" class="task-group" hidden>
+              <h4 class="group-heading group-heading--amber">Needs Clarification</h4>
+              <div id="clarification-task-list" class="task-editor-list"></div>
+            </div>
+
+            <div id="ready-tasks-section" class="task-group" hidden>
+              <h4 class="group-heading">Ready Tasks</h4>
+              <div id="ready-task-list" class="task-editor-list"></div>
+            </div>
+
+            <div class="preview-footer">
+              <button id="add-task-button" class="secondary-button" type="button">+ Add Task</button>
+              <div class="button-row">
+                <button id="discard-preview-button" class="secondary-button" type="button">Discard</button>
+                <button id="save-note-button" class="primary-button" type="button">Save Note</button>
               </div>
             </div>
           </section>
         </section>
 
-        <!-- Notes tab (semantic base — we'll style last) -->
-        <section id="panel-notes" class="panel" role="tabpanel" aria-labelledby="tab-notes" hidden>
-          <p id="notes-status" hidden></p>
-          <div id="notes-empty-state" hidden>
-            <h2>No saved notes yet</h2>
-            <p>Notes you review and save in Capture will appear here.</p>
-            <button type="button" class="btn btn--secondary" data-switch-tab="capture">Go to Capture</button>
+        <!-- ==================== TASKS ==================== -->
+        <section id="panel-tasks" class="workspace-panel" role="tabpanel" aria-labelledby="tab-tasks" hidden>
+          <header class="panel-header">
+            <h2>Tasks</h2>
+            <p class="panel-subtitle">Master action list across all saved notes.</p>
+          </header>
+
+          <div class="surface tasks-overview">
+            <div class="progress-row">
+              <span>Completion</span>
+              <strong id="tasks-progress-text" class="mono">0 / 0 done · 0%</strong>
+            </div>
+            <div id="tasks-progress" class="progress-track" role="progressbar" aria-label="Task completion" aria-valuemin="0" aria-valuenow="0" aria-valuemax="0">
+              <div id="tasks-progress-fill" class="progress-fill"></div>
+            </div>
+            <div class="summary-chips">
+              <button class="summary-chip" type="button" data-summary-filter="overdue" aria-pressed="false">
+                <strong id="tasks-overdue-count" class="mono">0</strong><span>Overdue</span>
+              </button>
+              <button class="summary-chip" type="button" data-summary-filter="waiting_on" aria-pressed="false">
+                <strong id="tasks-waiting-count" class="mono">0</strong><span>Waiting on Others</span>
+              </button>
+              <button class="summary-chip" type="button" data-summary-filter="needs_clarification" aria-pressed="false">
+                <strong id="tasks-clarification-count" class="mono">0</strong><span>Needs Clarification</span>
+              </button>
+            </div>
           </div>
-          <div id="notes-list"></div>
+
+          <div class="tasks-toolbar">
+            <div class="filter-pills" role="group" aria-label="Task filters">
+              <button class="filter-pill" type="button" data-task-filter="all" aria-pressed="true">All</button>
+              <button class="filter-pill" type="button" data-task-filter="me" aria-pressed="false">My Tasks</button>
+              <button class="filter-pill" type="button" data-task-filter="waiting_on" aria-pressed="false">Waiting</button>
+              <button class="filter-pill" type="button" data-task-filter="needs_clarification" aria-pressed="false">Unclear</button>
+              <button class="filter-pill" type="button" data-task-filter="done" aria-pressed="false">Done</button>
+            </div>
+            <select id="tasks-project-filter" aria-label="Filter by project">
+              <option value="">All projects</option>
+            </select>
+          </div>
+
+          <div id="tasks-empty-state" class="surface empty-state" hidden>
+            <h3 id="tasks-empty-heading">No tasks yet</h3>
+            <p id="tasks-empty-description">Capture a note to extract your first action items.</p>
+            <button id="tasks-empty-action" class="primary-button" type="button">Go to Capture</button>
+          </div>
+
+          <div id="tasks-list" class="tasks-list"></div>
+        </section>
+
+        <!-- ==================== PROJECTS ==================== -->
+        <section id="panel-projects" class="workspace-panel" role="tabpanel" aria-labelledby="tab-projects" hidden>
+          <header class="panel-header">
+            <h2>Projects</h2>
+            <p class="panel-subtitle">Progress rollups and linked notes per project.</p>
+          </header>
+
+          <p id="projects-status" class="status-text mono" hidden></p>
+
+          <div id="projects-empty-state" class="surface empty-state" hidden>
+            <h3>No projects yet</h3>
+            <p>Save a captured note to create your first project.</p>
+            <button class="primary-button" type="button" data-switch-tab="capture">Go to Capture</button>
+          </div>
+
+          <div id="projects-grid" class="projects-grid"></div>
+
+          <section id="project-detail-panel" class="surface project-detail-panel" hidden>
+            <div class="preview-header">
+              <h3 id="project-detail-heading"></h3>
+              <div class="button-row">
+                <button id="project-open-tasks" class="secondary-button" type="button">Open in Tasks</button>
+                <button id="project-close-detail" class="secondary-button" type="button">Close</button>
+              </div>
+            </div>
+
+            <p id="project-detail-loading" class="status-text mono" hidden></p>
+            <p id="project-detail-error" class="error-text" hidden></p>
+
+            <div id="project-detail-sections" class="project-detail-sections" hidden>
+              <div>
+                <h4 class="group-heading">Tasks (<span id="linked-task-count" class="mono">0</span>)</h4>
+                <div id="project-linked-tasks" class="stack"></div>
+              </div>
+              <div>
+                <h4 class="group-heading">Notes (<span id="project-note-count" class="mono">0</span>)</h4>
+                <div id="project-note-summaries" class="stack"></div>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <!-- ==================== NOTES ==================== -->
+        <section id="panel-notes" class="workspace-panel" role="tabpanel" aria-labelledby="tab-notes" hidden>
+          <header class="panel-header">
+            <h2>Notes</h2>
+            <p class="panel-subtitle">Saved summaries, linked tasks, and raw transcripts.</p>
+          </header>
+
+          <p id="notes-status" class="status-text mono" hidden></p>
+
+          <div id="notes-empty-state" class="surface empty-state" hidden>
+            <h3>No saved notes yet</h3>
+            <p>Extract and save a note from Capture to build your archive.</p>
+            <button class="primary-button" type="button" data-switch-tab="capture">Go to Capture</button>
+          </div>
+
+          <div id="notes-list" class="stack"></div>
         </section>
       </main>
     </div>
 
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
+    <script src="/static/app.js"></script>
   </body>
 </html>
