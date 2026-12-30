@@ -1,5 +1,5 @@
 (() => {
-  const tabNames = ["capture", "tasks", "projects", "notes"];
+  const tabNames = ["overview", "capture", "tasks", "projects", "notes"];
   const tabButtons = Array.from(document.querySelectorAll("[role='tab'][data-tab]"));
   const tabPanels = new Map(
     tabNames.map((tabName) => [
@@ -12,6 +12,13 @@
   const homeLink = document.getElementById("app-brand");
   const appLayout = document.getElementById("app-layout");
   const sidebarToggle = document.getElementById("sidebar-toggle");
+  const overviewStatus = document.getElementById("overview-status");
+  const overviewProgressText = document.getElementById("overview-progress-text");
+  const overviewProgress = document.getElementById("overview-progress");
+  const overviewProgressFill = document.getElementById("overview-progress-fill");
+  const overviewProjects = document.getElementById("overview-projects");
+  const overviewTasks = document.getElementById("overview-tasks");
+  const overviewTasksEmpty = document.getElementById("overview-tasks-empty");
   if (appLayout && sidebarToggle) {
     const preferenceKey = "organiser-sidebar-collapsed";
     let isCollapsed = false;
@@ -108,6 +115,7 @@
   let tasks = [];
   let projects = [];
   let taskSummary = null;
+  let overviewRequestNumber = 0;
   let currentTaskFilter = "all";
   let selectedProjectId = "";
   let editingTaskId = null;
@@ -133,6 +141,13 @@
       homeLink,
       appLayout,
       sidebarToggle,
+      overviewStatus,
+      overviewProgressText,
+      overviewProgress,
+      overviewProgressFill,
+      overviewProjects,
+      overviewTasks,
+      overviewTasksEmpty,
       toastContainer,
       composeForm,
       composeFields,
@@ -991,6 +1006,215 @@
     });
   }
 
+  function renderOverviewProjects(projectItems) {
+    overviewProjects.replaceChildren();
+    const namedProjects = projectItems.filter(
+      (project) => project.name !== "General / Unassigned",
+    );
+    const candidates = (namedProjects.length > 0 ? namedProjects : projectItems)
+      .filter((project) => project.open_tasks > 0)
+      .sort((left, right) => {
+        if (left.next_due_date !== right.next_due_date) {
+          if (!left.next_due_date) {
+            return 1;
+          }
+          if (!right.next_due_date) {
+            return -1;
+          }
+          return left.next_due_date.localeCompare(right.next_due_date);
+        }
+        return right.open_tasks - left.open_tasks;
+      })
+      .slice(0, 4);
+
+    if (candidates.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "status-text";
+      empty.textContent = "No active projects yet. Capture a note to get started.";
+      overviewProjects.append(empty);
+      return;
+    }
+
+    for (const project of candidates) {
+      const card = document.createElement("article");
+      const heading = document.createElement("div");
+      const openProjectButton = document.createElement("button");
+      const tasksButton = document.createElement("button");
+      const progressLabel = document.createElement("span");
+      const progress = document.createElement("div");
+      const progressFill = document.createElement("div");
+      const metrics = document.createElement("div");
+      const percentage =
+        project.total_tasks === 0
+          ? 0
+          : Math.round((project.done_tasks / project.total_tasks) * 100);
+
+      card.className = "overview-project-card";
+      heading.className = "overview-project-heading";
+      openProjectButton.className = "overview-project-title";
+      openProjectButton.type = "button";
+      openProjectButton.textContent = project.name;
+      openProjectButton.addEventListener("click", () => {
+        activeProjectId = project.id;
+        switchTab("projects");
+      });
+      tasksButton.className = "secondary-button overview-project-tasks";
+      tasksButton.type = "button";
+      tasksButton.textContent = "Tasks";
+      tasksButton.addEventListener("click", () => {
+        openTasksForProject(project.id);
+      });
+      heading.append(openProjectButton, tasksButton);
+
+      progressLabel.className = "project-card-progress-label mono";
+      progressLabel.textContent =
+        `${project.done_tasks} / ${project.total_tasks} done · ${percentage}%`;
+      progress.className = "project-card-progress";
+      progress.setAttribute("role", "progressbar");
+      progress.setAttribute("aria-label", `${project.name} completion`);
+      progress.setAttribute("aria-valuemin", "0");
+      progress.setAttribute("aria-valuemax", String(project.total_tasks));
+      progress.setAttribute("aria-valuenow", String(project.done_tasks));
+      progressFill.className = "project-card-progress-fill";
+      progressFill.style.width = `${percentage}%`;
+      progress.append(progressFill);
+
+      metrics.className = "project-card-metrics";
+      metrics.append(
+        createProjectMetric("Open", project.open_tasks),
+        createProjectMetric(
+          "Unclear",
+          project.needs_clarification_count,
+          project.needs_clarification_count > 0 ? "project-metric--unclear" : "",
+        ),
+      );
+      card.append(heading, progressLabel, progress, metrics);
+      overviewProjects.append(card);
+    }
+  }
+
+  function createOverviewTaskRow(task, today) {
+    const row = document.createElement("article");
+    const checkboxLabel = document.createElement("label");
+    const checkbox = document.createElement("input");
+    const content = document.createElement("div");
+    const title = document.createElement("p");
+    const metadata = document.createElement("div");
+    const dueState = task.due_date < today ? "Overdue" : "Today";
+    const dueClass =
+      dueState === "Overdue" ? "task-badge--overdue" : "task-badge--today";
+
+    row.className = "overview-task-row";
+    checkboxLabel.className = "task-done-control";
+    checkbox.type = "checkbox";
+    checkbox.setAttribute("aria-label", `Mark done: ${task.task}`);
+    checkbox.addEventListener("change", async () => {
+      checkbox.disabled = true;
+      try {
+        await apiFetch(`/api/tasks/${task.id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ status: checkbox.checked ? "done" : "open" }),
+        });
+        await loadOverview();
+      } catch (error) {
+        checkbox.checked = false;
+        checkbox.disabled = false;
+        showToast(
+          `Could not update task: ${error instanceof Error ? error.message : String(error)}`,
+          "error",
+        );
+      }
+    });
+    checkboxLabel.append(checkbox, document.createTextNode("Done"));
+    content.className = "overview-task-content";
+    title.className = "task-row-title";
+    title.textContent = task.task;
+    metadata.className = "task-row-metadata";
+    metadata.append(
+      createTaskBadge(dueState, dueClass),
+      createTaskBadge(task.project_name),
+      createTaskBadge(task.due_date),
+    );
+    if (isNeedsClarification(task)) {
+      metadata.append(createTaskBadge("Needs clarification", "task-badge--amber"));
+    }
+    content.append(title, metadata);
+    row.append(checkboxLabel, content);
+    return row;
+  }
+
+  function renderOverview(taskResponse, projectResponse) {
+    const summary = taskResponse.summary;
+    const total = summary.total;
+    const done = summary.done;
+    const percentage = total === 0 ? 0 : Math.round((done / total) * 100);
+    overviewProgressText.textContent = `${done} / ${total} done · ${percentage}%`;
+    overviewProgress.setAttribute("aria-valuemax", String(total));
+    overviewProgress.setAttribute("aria-valuenow", String(done));
+    overviewProgressFill.style.width = `${percentage}%`;
+
+    if (summary.open === 0) {
+      overviewStatus.textContent = "All caught up — no open tasks.";
+    } else if (summary.overdue > 0) {
+      overviewStatus.textContent =
+        `${summary.overdue} overdue ${summary.overdue === 1 ? "task" : "tasks"} need attention.`;
+    } else if (summary.needs_clarification > 0) {
+      overviewStatus.textContent =
+        `${summary.needs_clarification} ${summary.needs_clarification === 1 ? "task needs" : "tasks need"} clarification.`;
+    } else {
+      overviewStatus.textContent =
+        `${summary.open} open ${summary.open === 1 ? "task" : "tasks"} to focus on.`;
+    }
+
+    renderOverviewProjects(projectResponse.projects);
+    const today = getLocalDateString();
+    const dueTasks = taskResponse.tasks
+      .filter(
+        (task) =>
+          task.status === "open" &&
+          typeof task.due_date === "string" &&
+          task.due_date <= today,
+      )
+      .sort((left, right) => left.due_date.localeCompare(right.due_date));
+    overviewTasks.replaceChildren();
+    overviewTasksEmpty.hidden = dueTasks.length > 0;
+    for (const task of dueTasks) {
+      overviewTasks.append(createOverviewTaskRow(task, today));
+    }
+  }
+
+  async function loadOverview() {
+    const requestNumber = ++overviewRequestNumber;
+    overviewStatus.textContent = "Loading your workspace…";
+    overviewTasks.setAttribute("aria-busy", "true");
+    try {
+      const [taskResponse, projectResponse] = await Promise.all([
+        apiFetch("/api/tasks"),
+        apiFetch("/api/projects"),
+      ]);
+      if (
+        !Array.isArray(taskResponse?.tasks) ||
+        !taskResponse?.summary ||
+        !Array.isArray(projectResponse?.projects)
+      ) {
+        throw new Error("The organiser returned invalid overview data.");
+      }
+      if (requestNumber !== overviewRequestNumber) {
+        return;
+      }
+      renderOverview(taskResponse, projectResponse);
+    } catch (error) {
+      if (requestNumber === overviewRequestNumber) {
+        overviewStatus.textContent =
+          `Could not load overview: ${error instanceof Error ? error.message : String(error)}`;
+      }
+    } finally {
+      if (requestNumber === overviewRequestNumber) {
+        overviewTasks.setAttribute("aria-busy", "false");
+      }
+    }
+  }
+
   function updateProjectCardStates() {
     for (const [projectId, button] of projectCardButtons) {
       const isOpen = projectId === activeProjectId;
@@ -1523,6 +1747,7 @@
     deleteButton.disabled = true;
     try {
       await apiFetch(`/api/notes/${note.id}`, { method: "DELETE" });
+      existingProjectNamesPromise = null;
       deletingNoteIds.delete(note.id);
       expandedNoteIds.delete(note.id);
       savedNotes = savedNotes.filter((savedNote) => savedNote.id !== note.id);
@@ -1636,12 +1861,21 @@
   rawNote.addEventListener("input", updateCharacterCount);
   composeForm.addEventListener("submit", extractNote);
   previewProjectName.addEventListener("input", () => {
+    if (!currentDraft) {
+      return;
+    }
     currentDraft.project_name = previewProjectName.value;
   });
   previewTitle.addEventListener("input", () => {
+    if (!currentDraft) {
+      return;
+    }
     currentDraft.title = previewTitle.value;
   });
   previewSummary.addEventListener("input", () => {
+    if (!currentDraft) {
+      return;
+    }
     currentDraft.summary = previewSummary.value;
   });
   addTaskButton.addEventListener("click", () => {
@@ -1705,7 +1939,7 @@
       const isSelected = !isHome && button.dataset.tab === tabName;
       button.setAttribute("aria-selected", String(isSelected));
       button.tabIndex =
-        isSelected || (isHome && button.dataset.tab === "capture") ? 0 : -1;
+        isSelected || (isHome && button.dataset.tab === "overview") ? 0 : -1;
     }
     for (const [name, panel] of tabPanels) {
       if (!panel) {
@@ -1751,7 +1985,7 @@
       });
       return;
     }
-    const tabName = tabOpenHooks.has(requestedTab) ? requestedTab : "capture";
+    const tabName = tabOpenHooks.has(requestedTab) ? requestedTab : "overview";
 
     if (window.location.hash !== `#${tabName}`) {
       window.history.replaceState(
@@ -1851,6 +2085,7 @@
       openTasksForProject(activeProjectId);
     }
   });
+  registerTabOpenHook("overview", loadOverview);
   registerTabOpenHook("tasks", loadTasksAndProjects);
   registerTabOpenHook("projects", loadProjects);
   registerTabOpenHook("notes", loadNotes);
